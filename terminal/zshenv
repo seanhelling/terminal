@@ -1,0 +1,6 @@
+PATH=$PATH:$HOME/.bin
+termupdate () {
+        curl -Lso ~/.bin/termupdate.sh https://api.seanhelling.com/shell/terminal/update
+        chmod +x ~/.bin/termupdate.sh
+        source ~/.bin/termupdate.sh
+}

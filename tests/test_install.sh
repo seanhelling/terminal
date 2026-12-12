@@ -50,3 +50,38 @@ test_refuses_non_git_dir() {
     case "$out" in *"not a git checkout"*) ;; *) _fail "unexpected message: $out" ;; esac
     assert_file "$TERMINAL_HOME/keep.txt"
 }
+
+test_prep_failure_warns_and_continues() {
+    setup_install
+    # Simulate a Linux user without sudo whose optional packages are missing:
+    # prep.sh reports "FATAL: Missing required packages" and returns 1.
+    mkdir -p "$SANDBOX/fakebin"
+    # shellcheck disable=SC2016 # expanded by the fake, not here
+    printf '#!/bin/sh\necho "$USER : users"\n' > "$SANDBOX/fakebin/groups"
+    printf '#!/bin/sh\nexit 0\n' > "$SANDBOX/fakebin/dpkg"
+    chmod +x "$SANDBOX/fakebin/groups" "$SANDBOX/fakebin/dpkg"
+    local out rc=0
+    out="$(PATH="$SANDBOX/fakebin:$PATH" bash "$REPO_ROOT/install.sh" 2>&1)" || rc=$?
+    [ "$rc" -eq 0 ] || _fail "install aborted after prep failed: $out"
+    case "$out" in *WARN*prep*) ;; *) _fail "no warning about prep: $out" ;; esac
+    assert_file "$HOME/.newterm"
+}
+
+test_rerun_install_keeps_choices() {
+    setup_install
+    bash "$REPO_ROOT/install.sh" --no-deps
+    # shellcheck disable=SC2016
+    TERMINAL_NO_PULL=1 zsh -c 'source "$TERMINAL_HOME/terminal/termupdate.sh" -n aws -t low -q'
+    bash "$REPO_ROOT/install.sh" --no-deps
+    assert_eq 'export ZSH_THEME="seanfour-low"' "$(sed -n 2p "$HOME/.zshrc")"
+    assert_eq 'export NEWTERM="aws"' "$(sed -n 3p "$HOME/.zshrc")"
+}
+
+test_truncated_download_runs_nothing() {
+    setup_install
+    # A download cut off right after the clone step must not run that step.
+    local n
+    n="$(grep -n 'git clone' "$REPO_ROOT/install.sh" | head -n 1 | cut -d: -f1)"
+    head -n "$((n + 1))" "$REPO_ROOT/install.sh" | bash -s -- --no-deps >/dev/null 2>&1 || true
+    assert_no_file "$TERMINAL_HOME"
+}

@@ -151,17 +151,85 @@ termupdate -V' 2>&1)"
     case "$out" in *"You are up to date."*) ;; *) _fail "-V did not report up to date: $out" ;; esac
 }
 
-test_remote_forwards_options_without_r() {
-    setup_checkout
-    mkdir -p "$SANDBOX/fakebin"
-    # shellcheck disable=SC2016
-    printf '#!/bin/sh\nfor a in "$@"; do printf "%%s\\n" "$a"; done > "%s/ssh-args"\n' "$SANDBOX" > "$SANDBOX/fakebin/ssh"
+# A fake ssh that behaves like the real one: options and host are dropped, the
+# remaining arguments are joined with spaces into ONE command line, and that
+# line is run by the remote user's shell in a fresh environment.
+make_fake_ssh() {
+    REMOTE_HOME="$SANDBOX/remote home"
+    mkdir -p "$REMOTE_HOME/.oh-my-zsh/custom/themes/powerlevel10k" "$SANDBOX/fakebin"
+    cat > "$SANDBOX/fakebin/ssh" <<EOF
+#!/bin/sh
+while [ \$# -gt 0 ]; do
+    case "\$1" in
+        -o) shift 2 ;;
+        --) shift; break ;;
+        -*) shift ;;
+        *) break ;;
+    esac
+done
+shift   # the host
+exec env -i HOME="$REMOTE_HOME" PATH="$PATH" TERMINAL_NO_PULL=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 sh -c "\$*"
+EOF
     chmod +x "$SANDBOX/fakebin/ssh"
-    PATH="$SANDBOX/fakebin:$PATH" tu -r box1 -n sfx -c 093 -q
-    local args
-    args="$(cat "$SANDBOX/ssh-args")"
-    case "$args" in *box1*) ;; *) _fail "host not passed to ssh: $args" ;; esac
-    assert_eq "termupdate -n sfx -c 093 -q " "$(sed -n '/^termupdate$/,$p' "$SANDBOX/ssh-args" | tr '\n' ' ')" "arguments forwarded to the remote"
-    case "$NL$args$NL" in *"$NL-r$NL"*) _fail "-r was forwarded to the remote: $args" ;; esac
+}
+
+test_remote_runs_remote_checkout_with_options() {
+    setup_checkout
+    make_fake_ssh
+    git clone -q "$TERMINAL_REPO" "$REMOTE_HOME/.local/share/terminal"
+    PATH="$SANDBOX/fakebin:$PATH" tu -r box1 -n aws -c 093 -q
+    assert_eq 'export ZSHCOLOR="093"' "$(line "$REMOTE_HOME/.zshrc" 1)"
+    assert_eq 'export NEWTERM="aws"' "$(line "$REMOTE_HOME/.zshrc" 3)"
     assert_no_file "$HOME/.zshrc"
+}
+
+test_remote_without_checkout_fails() {
+    setup_checkout
+    make_fake_ssh
+    local out rc=0
+    out="$(PATH="$SANDBOX/fakebin:$PATH" tu -r box1 -n sfx -q 2>&1)" || rc=$?
+    [ "$rc" -ne 0 ] || _fail "expected failure when the remote has no checkout"
+    case "$out" in *"not installed"*) ;; *) _fail "unclear message: $out" ;; esac
+}
+
+# termupdate is sourced into the user's shell: a run that stops early must not
+# leave variables or functions behind.
+leak_check() {
+    # shellcheck disable=SC2016
+    zsh -c '
+        before_p=(${(k)parameters}) before_f=(${(k)functions})
+        source "$TERMINAL_HOME/terminal/termupdate.sh" "$@" >/dev/null 2>&1
+        new=(${${(k)parameters}:|before_p} ${${(k)functions}:|before_f})
+        new=(${new:#(before_p|before_f)})
+        print -r -- "${(j: :)new}"
+    ' leak "$@"
+}
+
+test_failed_run_leaves_no_globals() {
+    setup_checkout
+    tu -n sfx -q   # so ~/.zshrc exists and its header is parsed
+    assert_eq "" "$(leak_check -n nosuch -q)" "names left behind by a failed run"
+    assert_eq "" "$(leak_check -z bogus -q)" "names left behind by a bad variant"
+    assert_eq "" "$(leak_check -h)" "names left behind by -h"
+}
+
+test_runs_updated_copy_after_pull() {
+    setup_checkout
+    tu -n sfx -q
+    # shellcheck disable=SC2016 # written into the script, expanded when it runs
+    printf '\n: > "$HOME/.updated-copy-ran"\n' >> "$SANDBOX/origin/terminal/termupdate.sh"
+    origin_commit "termupdate change"
+    unset TERMINAL_NO_PULL
+    tu -n sfx -q
+    assert_file "$HOME/.updated-copy-ran"
+}
+
+test_keeps_choices_when_env_is_empty() {
+    setup_checkout
+    tu -n aws -t low -q
+    # A non-interactive shell (install.sh, zshenv's termupdate) has none of the
+    # header's variables: the choices must come from ~/.zshrc.
+    tu -q
+    assert_eq 'export ZSH_THEME="seanfour-low"' "$(line "$HOME/.zshrc" 2)"
+    assert_eq 'export NEWTERM="aws"' "$(line "$HOME/.zshrc" 3)"
 }

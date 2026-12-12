@@ -24,6 +24,9 @@ sandbox() {
     fi
     export TERMINAL_HOME="$HOME/.local/share/terminal"
     unset TERMINAL_NO_PULL
+    # The terminal setup exports these into the developer's own shell; they must
+    # not steer the code under test (or point it at the real ~/.oh-my-zsh).
+    unset NEWTERM ZSH_THEME ZSHCOLOR ZSH_CUSTOM ZSH TERMDEBUG
     # Keep the user's git config (signing, hooks, default branch) out of tests.
     export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
     export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid

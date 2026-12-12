@@ -4,13 +4,18 @@
 #   curl -fsSL https://raw.githubusercontent.com/seanhelling/terminal/main/install.sh | bash
 #   curl -fsSL …/install.sh | bash -s -- --no-deps
 #
-# Clones the repo to $TERMINAL_HOME (default ~/.local/share/terminal), runs
-# prep (packages, login shell, oh-my-zsh) and then termupdate with the default
-# banner and theme. It does not install the scripts package; see the README.
+# Linux only. Clones the repo to $TERMINAL_HOME (default ~/.local/share/terminal),
+# runs prep (packages, login shell, oh-my-zsh) and then termupdate, which keeps
+# the banner/theme/colour already chosen on this machine (defaults: sfx,
+# seanfive, cyan). It does not install the scripts package; see the README.
+#
+# Everything is inside main(), so a download cut off part-way runs nothing.
 
 TERMINAL_HOME="${TERMINAL_HOME:-$HOME/.local/share/terminal}"
 TERMINAL_REPO="${TERMINAL_REPO:-https://github.com/seanhelling/terminal.git}"
 export TERMINAL_HOME
+# Fail rather than prompt for credentials (stdin may be the curl pipe).
+export GIT_TERMINAL_PROMPT=0
 
 usage() {
     cat <<'EOF'
@@ -25,6 +30,7 @@ fail() {
     exit 1
 }
 
+main() {
 run_prep=true
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -49,13 +55,17 @@ fi
 if $run_prep; then
     # prep.sh was written to be sourced (it uses `return`); keep it in a subshell.
     # shellcheck disable=SC1091
-    ( DEBUG=false; . "$TERMINAL_HOME/terminal/prep.sh" ) || fail "prep failed"
+    # It reports missing packages it cannot install and returns non-zero; as
+    # before, carry on: termupdate only needs zsh and git, checked below.
+    if ! ( DEBUG=false; . "$TERMINAL_HOME/terminal/prep.sh" ) </dev/null; then
+        printf '[WARN] prep did not complete (see above); continuing with the terminal files.\n' >&2
+    fi
 fi
 
 command -v zsh >/dev/null 2>&1 || fail "zsh is required; install it (or run without --no-deps) and re-run."
 
 # shellcheck disable=SC2016 # expanded by zsh
-TERMINAL_NO_PULL=1 zsh -c 'source "$TERMINAL_HOME/terminal/termupdate.sh" -n sfx -t seanfive -z standard -q' \
+TERMINAL_NO_PULL=1 zsh -c 'source "$TERMINAL_HOME/terminal/termupdate.sh" -q' \
     || fail "termupdate failed"
 
 cat <<EOF
@@ -66,3 +76,6 @@ Update any time with: termupdate
 Optional: the scripts package (installed separately):
     curl -fsSL https://raw.githubusercontent.com/seanhelling/scripts/main/install.sh | bash
 EOF
+}
+
+main "$@"

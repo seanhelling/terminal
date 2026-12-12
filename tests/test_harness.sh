@@ -24,3 +24,12 @@ test_assert_same_bytes_detects_difference() {
         _fail "assert_same_bytes accepted different files"
     fi
 }
+
+test_sandbox_clears_shell_setup_env() {
+    export NEWTERM=aws ZSH_THEME=robbyrussell ZSHCOLOR=1 ZSH_CUSTOM=/nonexistent ZSH=/nonexistent TERMDEBUG=true
+    sandbox
+    local v
+    for v in NEWTERM ZSH_THEME ZSHCOLOR ZSH_CUSTOM ZSH TERMDEBUG; do
+        if [ -n "${!v+x}" ]; then _fail "$v is still set in the sandbox"; fi
+    done
+}

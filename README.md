@@ -1,6 +1,6 @@
 # terminal
 
-My zsh setup: `.zshrc`, `.zshenv`, the themes, and the "newterm" login banner. It's installed from a git checkout and kept current with `termupdate`.
+My zsh setup: `.zshrc`, `.zshenv`, the themes, and the "newterm" login banner. It's installed from a git checkout and kept current with `termupdate`. **Linux only.**
 
 > **Status:** not published yet. The GitHub repo `seanhelling/terminal` doesn't exist yet, so the install command below won't work until it does. Machines set up with the old `api.seanhelling.com` installer are not migrated yet; they keep using the API until the migration step.
 
@@ -13,8 +13,8 @@ curl -fsSL https://raw.githubusercontent.com/seanhelling/terminal/main/install.s
 This:
 
 1. Clones the repo to `~/.local/share/terminal`. Override with `TERMINAL_HOME`.
-2. Runs `prep.sh`: installs packages with `apt-get` where it can, makes zsh the login shell, and installs oh-my-zsh. Skip this step with `--no-deps`.
-3. Runs `termupdate -n sfx -t seanfive`, which installs `~/.newterm`, the theme, `~/.zshrc` and `~/.zshenv`. Each one is backed up to `~/.zsh-backup/` first.
+2. Runs `prep.sh`: installs packages with `apt-get` where it can, makes zsh the login shell, and installs oh-my-zsh. If prep can't finish (for example, no sudo), it warns and the install carries on. Skip this step with `--no-deps`.
+3. Runs `termupdate`, which installs `~/.newterm`, the theme, `~/.zshrc` and `~/.zshenv`. Each one is backed up to `~/.zsh-backup/` first. On a new machine you get the `sfx` banner and the `seanfive` theme. Re-running the installer keeps whatever you've chosen since.
 
 It doesn't install the [`scripts`](https://github.com/seanhelling/scripts) package. That has its own installer:
 
@@ -79,4 +79,4 @@ bash tests/run tests/test_termupdate.sh
 tools/render-newterm --check      # are the banners up to date?
 ```
 
-The tests run in a throwaway `HOME`, and never touch yours or use the network. CI runs them on Ubuntu, and on macOS under the stock `/bin/bash` 3.2, along with `shellcheck`, `zsh -n` and the banner check.
+The tests run in a throwaway `HOME`, and never touch yours or use the network. They also run on macOS, for local development. CI runs them on Ubuntu, along with `shellcheck`, `zsh -n` and the banner check.

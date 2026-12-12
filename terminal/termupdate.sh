@@ -187,6 +187,15 @@
         COLOR_VALUE="cyan"
     fi
 
+    # Save virt-what while sudo is available, without ever prompting; the banner
+    # falls back to this when it can't run sudo itself.
+    local virt
+    if virt="$(sudo -n virt-what 2>/dev/null)"; then
+        mkdir -p ~/.cache/terminal \
+            && print -r -- "$virt" > ~/.cache/terminal/virt-what.tmp \
+            && mv ~/.cache/terminal/virt-what.tmp ~/.cache/terminal/virt-what
+    fi
+
     # 3. Back up, then install.
     local STAMP; STAMP="$(date +%Y%m%d-%H%M%S)"
     mkdir -p ~/.zsh-backup || { print -r -- "$ERROR Could not create ~/.zsh-backup; not continuing."; return 1; }

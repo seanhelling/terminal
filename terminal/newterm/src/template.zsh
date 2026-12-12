@@ -43,8 +43,14 @@ newtermize() {
         SYSTEM_STRING="AWS"
     elif [[ "$(< /proc/sys/kernel/osrelease)" =~ "whatbox" ]]; then
         SYSTEM_STRING="Whatbox"
-    elif [[ $SUDO_STAT -lt 2 ]]; then
-        VIRT="$(sudo virt-what)"
+    elif [[ $SUDO_STAT -eq 0 || -r ~/.cache/terminal/virt-what ]]; then
+        # Never prompt: run virt-what only with passwordless sudo, otherwise use
+        # the value termupdate saved while sudo was available.
+        if [[ $SUDO_STAT -eq 0 ]]; then
+            VIRT="$(sudo -n virt-what 2>/dev/null)"
+        else
+            VIRT="$(< ~/.cache/terminal/virt-what)"
+        fi
         if [[ $VIRT == "" ]]; then
             SYSTEM_STRING="metal"
         else

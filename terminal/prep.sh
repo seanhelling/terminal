@@ -52,9 +52,9 @@ if [[ ! -d "$HOME/.oh-my-zsh" ]]; then
     export CHSH='no'
     export RUNZSH='no'
     export KEEP_ZSHRC='yes'
-    curl -s https://raw.githubusercontent.com/robbyrussell/oh-my-zsh/master/tools/install.sh | sh
+    curl -fsSL https://raw.githubusercontent.com/robbyrussell/oh-my-zsh/master/tools/install.sh | sh
     if $DEBUG; then echo "INSTALL zsh-256color"; fi;
-    cd $ZSH_CUSTOM && git clone https://github.com/chrissicool/zsh-256color
+    git clone https://github.com/chrissicool/zsh-256color "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-256color"
     else
         if $DEBUG; then echo "EXISTS ~/.oh-my-zsh"; fi;
 fi

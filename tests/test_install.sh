@@ -14,7 +14,7 @@ test_fresh_install() {
     assert_same_bytes "$TERMINAL_HOME/terminal/newterm/sfx.zsh" "$HOME/.newterm"
     assert_file "$HOME/.zshrc"
     assert_file "$HOME/.zshenv"
-    assert_eq 'export ZSH_THEME="seanfive"' "$(sed -n 2p "$HOME/.zshrc")"
+    assert_eq 'export ZSH_THEME="powerlevel10k/powerlevel10k"' "$(sed -n 2p "$HOME/.zshrc")"
 }
 
 test_works_when_piped() {

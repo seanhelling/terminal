@@ -38,7 +38,7 @@
     # Current choices: the environment (an interactive shell has them from the
     # header), else ~/.zshrc's header (non-interactive shells, ssh), else defaults.
     local NEWTERMNAME="${NEWTERM:-${saved[NEWTERM]:-sfx}}"
-    local THEMENAME="${ZSH_THEME:-${saved[ZSH_THEME]:-seanfive}}"
+    local THEMENAME="${ZSH_THEME:-${saved[ZSH_THEME]:-p10k}}"
     local ZSHRCVARIANT="standard"
     local NEWCOLOR="" REMOTETARGET=""
     local REMOTE=false RUNASROOT=false QUIET=false VERBOSE=false OVERRIDE=false DO_P10K_UPDATE=false

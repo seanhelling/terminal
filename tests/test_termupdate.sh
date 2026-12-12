@@ -281,3 +281,10 @@ test_backups_in_same_second_kept() {
     PATH="$SANDBOX/fakebin:$PATH" tu -n sfx -q
     assert_eq 2 "$(find "$HOME/.zsh-backup" -name '.zshrc-*' | wc -l | tr -d ' ')" "number of .zshrc backups"
 }
+
+test_default_theme_is_p10k() {
+    setup_checkout
+    tu -q
+    assert_eq 'export ZSH_THEME="powerlevel10k/powerlevel10k"' "$(line "$HOME/.zshrc" 2)"
+    assert_same_bytes "$TERMINAL_HOME/terminal/themes/.p10k.zsh" "$HOME/.p10k.zsh"
+}

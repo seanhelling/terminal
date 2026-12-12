@@ -61,3 +61,10 @@ test_banner_uses_saved_virt_what() {
         assert_contains "$f" '.cache/terminal/virt-what'
     done
 }
+
+test_banner_says_metal_in_lowercase() {
+    local f
+    for f in "$REPO_ROOT"/terminal/newterm/src/template.zsh "$REPO_ROOT"/terminal/newterm/*.zsh; do
+        if grep -n 'Metal' "$f"; then _fail "capitalised Metal in $f"; fi
+    done
+}

@@ -57,7 +57,7 @@ newtermize() {
             SYSTEM_STRING="$VIRT"
         fi
     else
-        SYSTEM_STRING="Metal"
+        SYSTEM_STRING="metal"
     fi
 
     case "$(arch)" in

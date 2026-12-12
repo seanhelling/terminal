@@ -156,3 +156,32 @@ test_no_exec_without_terminal() {
     case "$out" in *"exec zsh"*) ;; *) _fail "no hint to start zsh: $out" ;; esac
     case "$out" in *"Starting zsh"*|*"/dev/tty"*) _fail "tried to hand over to zsh without a terminal: $out" ;; esac
 }
+
+# The zsh that install.sh hands the terminal to is the user's session: it must
+# not inherit the installer's own settings (git would refuse to ask for
+# credentials there).
+test_handoff_zsh_does_not_inherit_installer_env() {
+    setup_install
+    local real_zsh
+    real_zsh="$(command -v zsh)"
+    mkdir -p "$SANDBOX/zshbin"
+    # A login zsh (the hand-off) records its environment; other zsh runs are real.
+    cat > "$SANDBOX/zshbin/zsh" <<SH
+#!/bin/sh
+if [ "\$1" = -l ]; then env > "$SANDBOX/handoff.env"; exit 0; fi
+exec "$real_zsh" "\$@"
+SH
+    chmod +x "$SANDBOX/zshbin/zsh"
+    local cmd
+    cmd="$(printf 'PATH=%q bash %q --no-deps' "$SANDBOX/zshbin:$PATH" "$REPO_ROOT/install.sh")"
+    # Run under a pseudo-terminal so the installer hands over (macOS or util-linux script).
+    if script --version >/dev/null 2>&1; then
+        script -qec "$cmd" /dev/null >/dev/null 2>&1 </dev/null || true
+    else
+        script -q /dev/null bash -c "$cmd" >/dev/null 2>&1 </dev/null || true
+    fi
+    assert_file "$SANDBOX/handoff.env"
+    if grep -q '^GIT_TERMINAL_PROMPT=' "$SANDBOX/handoff.env"; then
+        _fail "the user's zsh inherited GIT_TERMINAL_PROMPT"
+    fi
+}

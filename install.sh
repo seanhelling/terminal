@@ -126,6 +126,8 @@ main() {
     #    finished pipe, so give zsh the real terminal instead.
     if [ -t 1 ] && { : </dev/tty; } 2>/dev/null; then
         printf 'Starting zsh…\n'
+        # The user's session: let git ask for credentials again.
+        unset GIT_TERMINAL_PROMPT
         exec zsh -l </dev/tty
     fi
     printf 'Start it now with: exec zsh\n'

@@ -79,7 +79,7 @@ tests/                     plain bash harness, no extra dependencies
    - The embedded `termupdate` function and the `-V` version check use the checkout and `git fetch` instead of the API.
 5. **termupdate**
    - Same options and the same per-machine header (`ZSHCOLOR`, `ZSH_THEME`, `NEWTERM`), and the same backups to `~/.zsh-backup`.
-   - Files are copied from the checkout instead of downloaded. A `--no-pull` flag supports tests.
+   - Files are copied from the checkout instead of downloaded. Setting `SHELL_NO_PULL=1` skips the pull, for tests; `shellupdate` also accepts `--no-pull`.
    - The legacy `new/<profile>` naming is accepted and the prefix stripped.
    - Drops the GNU-only `grep -oP`.
    - `-r host` runs the remote machine's installed checkout. If the remote has none, it errors; there is no migration.

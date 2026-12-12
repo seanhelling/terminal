@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    # The terminal setup is Linux-only.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install zsh
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh
+
+      - name: Banners are up to date
+        run: tools/render-newterm --check
+
+      - name: shellcheck
+        run: shellcheck -x install.sh tools/render-newterm tests/run tests/lib.sh tests/test_*.sh
+
+      - name: zsh syntax
+        # One file per zsh -n: further arguments would be taken as script arguments.
+        run: for f in terminal/termupdate.sh terminal/zshrc terminal/zshenv terminal/newterm/*.zsh; do zsh -n "$f" || exit 1; done
+
+      - name: Tests
+        run: bash tests/run

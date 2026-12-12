@@ -1,0 +1,4 @@
+PATH=$PATH:$HOME/.bin
+termupdate () {
+        source "${TERMINAL_HOME:-$HOME/.local/share/terminal}/terminal/termupdate.sh" "$@"
+}

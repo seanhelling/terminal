@@ -87,6 +87,10 @@ README.md
    - **Builder latitude:** a profile that is impractical to generate faithfully may be kept as a verbatim file. Each such profile is listed in the commit.
 7. **Tests** use an isolated `HOME` with a space in its path, a local origin, and no network.
 
+### Amendment (2026-12-12)
+
+The terminal setup is **Linux-only**, by Sean's decision. The installer and `termupdate` need not support macOS, and CI runs on Ubuntu only. The tests still run on macOS for local development.
+
 ## Deferred to the migration milestone
 
 - API shims for `/sh/terminal/*` and self-migration of installed machines.

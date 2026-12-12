@@ -1,0 +1,85 @@
+< export DS_UPDATE="20261212-103214"
+< export DS_FILE="20250910-231533"
+< function stat_mtime_dformat() {
+<     date -d "$(stat -c %y $1)" "+%Y%m%d%H%M"
+< }
+< 
+< function convert_ver_date_hr() {
+<     date -d \
+<         "$(echo $1 | sed 's/./&-/4' | sed 's/./&-/7' | sed 's/./& /10' | sed 's/./&:/13')" \
+<         "+%Y-%m-%d %H:%M"
+< }
+< 
+<     while getopts ":V" opt; do
+<         case $opt in
+<             V)
+<                 RED="[31m"
+<                 GRN="[32m"
+<                 RST="[0m"
+<                 UTD=true
+<                 
+<                 ZSH_CURRENT_VER="$(curl -s https://api.seanhelling.com/sh/t/v/z)"
+<                 NEWTERM_CURRENT_VER="$(curl -s https://api.seanhelling.com/sh/t/v/n/${NEWTERM})"
+<                 THEME_CURRENT_VER="$(curl -s https://api.seanhelling.com/sh/t/v/t/${ZSH_THEME})"
+< 
+<                 ZSH_PRESENT_VER="$(stat_mtime_dformat ~/.zshrc)"
+<                 NEWTERM_PRESENT_VER="$(stat_mtime_dformat ~/.newterm)"
+<                 THEME_PRESENT_VER="$(stat_mtime_dformat ~/.oh-my-zsh/themes/${ZSH_THEME}.zsh-theme)"
+< 
+<                 if [[ $ZSH_CURRENT_VER -le $ZSH_PRESENT_VER ]]; then
+<                     printf "%-20s${GRN}%s${RST}
+< " ".zshrc" "$(convert_ver_date_hr ${ZSH_CURRENT_VER})"
+<                 else
+<                     printf "%-20s${RED}%s${RST}
+< " ".zshrc" "$(convert_ver_date_hr ${ZSH_CURRENT_VER})"
+<                     UTD=false
+<                 fi
+< 
+<                 if [[ $NEWTERM_CURRENT_VER -le $NEWTERM_PRESENT_VER ]]; then
+<                     printf "%-20s${GRN}%s${RST}
+< " "newterm (${NEWTERM})" "$(convert_ver_date_hr ${NEWTERM_CURRENT_VER})"
+<                 else
+<                     printf "%-20s${RED}%s${RST}
+< " "newterm (${NEWTERM})" "$(convert_ver_date_hr ${NEWTERM_CURRENT_VER})"
+<                     UTD=false
+<                 fi
+< 
+<                 if [[ $THEME_CURRENT_VER -le $THEME_PRESENT_VER ]]; then
+<                     printf "%-20s${GRN}%s${RST}
+< " "theme (${ZSH_THEME})" "$(convert_ver_date_hr ${THEME_CURRENT_VER})"
+<                 else
+<                     printf "%-20s${RED}%s${RST}
+< " "theme (${ZSH_THEME})" "$(convert_ver_date_hr ${THEME_CURRENT_VER})"
+<                     UTD=false
+<                 fi
+<                 
+<                 if $UTD; then
+<                     echo -e "You are up to date."
+<                 else
+<                     echo -e "There is an update available."
+<                 fi
+< 
+<                 return
+<                 ;;
+<         esac
+<     done
+<     curl -Lso ~/.bin/termupdate.sh https://api.seanhelling.com/shell/terminal/update
+<     chmod +x ~/.bin/termupdate.sh
+<     source ~/.bin/termupdate.sh
+>     local home="${TERMINAL_HOME:-$HOME/.local/share/terminal}"
+>     if [[ $1 == -V ]]; then
+>         if ! git -C "$home" fetch -q 2>/dev/null; then
+>             echo "Could not reach the terminal repo; showing the installed version only."
+>         fi
+>         local installed behind
+>         installed="$(git -C "$home" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M' 2>/dev/null)"
+>         behind="$(git -C "$home" rev-list --count HEAD..@{u} 2>/dev/null)"
+>         printf "%-20s%s\n" "installed" "${installed:-unknown}"
+>         if [[ $behind == 0 ]]; then
+>             echo "You are up to date."
+>         elif [[ -n $behind ]]; then
+>             echo "$behind commits behind. Run termupdate to update."
+>         fi
+>         return
+>     fi
+>     source "$home/terminal/termupdate.sh" "$@"

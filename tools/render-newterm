@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Render the newterm login banners from terminal/newterm/src.
+#
+#   tools/render-newterm             write terminal/newterm/<profile>.zsh
+#   tools/render-newterm --out DIR   write to DIR instead
+#   tools/render-newterm --check     exit 1 if the committed files are stale
+#
+# Each profile is src/profiles/<name>.conf (bash, sourced). Keys:
+#   NAME        name the banner reports as (default: the profile name)
+#   KIND        "none" for the no-op profile; otherwise the full banner
+#   COMPLEXITY  1 to include the system-details blocks, empty to leave them out
+#   ART         art file in src/profiles (<ART>.art), or "newheader" for the
+#               region banner built from ZONE, ZONE_COLOR and BOTTOM
+#   ART_COLOR, TEXT_BASE, HIGHLIGHT   zsh prompt colours, e.g. '%F{004}'
+#
+# The output reproduces what the old PHP API (newterm2.php) served,
+# byte for byte, including its quirks (see tests/test_newterm.sh).
+
+export LC_ALL=C   # byte semantics for lengths and tools; the art holds UTF-8 and ESC
+shopt -u patsub_replacement 2>/dev/null || true
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$ROOT/terminal/newterm/src"
+OUT="$ROOT/terminal/newterm"
+CHECK=false
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --check) CHECK=true ;;
+        --out)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                echo "render-newterm: --out needs a directory" >&2
+                exit 2
+            fi
+            OUT="$2"; shift
+            ;;
+        -h | --help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "render-newterm: unknown option $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+ESC="$(printf '\033')"
+NL='
+'
+
+# REPLY = exact contents of a file (trailing newlines kept).
+read_file() {
+    REPLY="$(cat "$1"; printf x)"
+    REPLY="${REPLY%x}"
+}
+
+# REPLY = $1 with every occurrence of $2 replaced by $3 (literal, no patterns).
+replace_all() {
+    local s="$1" out=""
+    while :; do
+        case "$s" in *"$2"*) ;; *) break ;; esac
+        out="$out${s%%"$2"*}$3"
+        s="${s#*"$2"}"
+    done
+    REPLY="$out$s"
+}
+
+spaces() {
+    REPLY=""
+    local n="$1"
+    while [ "$n" -gt 0 ]; do REPLY="$REPLY "; n=$((n - 1)); done
+}
+
+# PHP escapeWhole(): \ -> \\, "," -> \-, backtick -> \\
+escape_whole() {
+    REPLY="$( { printf '%s' "$1"; printf '\nX'; } | sed -e 's/\\/\\\\/g' -e 's/,/\\-/g' -e 's/`/\\\\/g')"
+    REPLY="${REPLY%X}"
+    REPLY="${REPLY%"$NL"}"
+}
+
+# PHP staticfluxNewHeader($zone, $color, $bottomLineContent)
+newheader_art() {
+    local zone="$1" color="$2" bottom="$3" len diff sl sr left right zl
+    len=${#zone}   # bytes, as PHP's strlen
+    read_file "$SRC/newheader-gradient-left"; left="$REPLY"
+    read_file "$SRC/newheader-gradient-right"; right="$REPLY"
+    if [ "$len" -lt 9 ]; then
+        diff=$((9 - len)); sl=$((diff / 2 + diff % 2)); sr=$((diff / 2))
+    elif [ "$len" -lt 11 ]; then
+        sl=0; sr=0
+    else
+        diff=$((45 - len)); sl=$((diff / 2)); sr=$((diff / 2 + diff % 2))
+        left=""; right=""
+    fi
+    spaces "$sl"; zl="$REPLY$left ${ESC}[38;5;${color}m$zone${ESC}[0m $right"
+    spaces "$sr"; zl="$zl$REPLY"
+    read_file "$SRC/newheader.art"
+    replace_all "$REPLY" "{{ZONE_LINE}}" "$zl"
+    replace_all "$REPLY" "{{BOTTOM}}" "$bottom"
+}
+
+# Render one profile to stdout-equivalent: sets REPLY to the file contents.
+render_profile() {
+    local profile="$1"
+    NAME="$profile" KIND="" COMPLEXITY="" ART="sfx" ZONE="" ZONE_COLOR="" BOTTOM=""
+    ART_COLOR='%F{240}' TEXT_BASE='%F{240}' HIGHLIGHT='%F{240}'
+    # shellcheck disable=SC1090
+    . "$SRC/profiles/$profile.conf"
+
+    if [ "$KIND" = none ]; then
+        REPLY="export NEWTERMTYPE=\"$NAME\"${NL}export NEWTERM=\"$NAME\"${NL}"
+        return
+    fi
+
+    local art tpl
+    if [ "$ART" = newheader ]; then
+        newheader_art "$ZONE" "$ZONE_COLOR" "$BOTTOM"
+    else
+        read_file "$SRC/profiles/$ART.art"
+    fi
+    escape_whole "$REPLY"; art="$REPLY"
+
+    tpl="$(awk -v c="$COMPLEXITY" '
+        /^#@complexity-begin$/ { skip = (c == ""); next }
+        /^#@complexity-end$/   { skip = 0; next }
+        !skip
+    ' "$SRC/template.zsh"; printf x)"
+    tpl="${tpl%x}"
+    tpl="${tpl%"$NL"}"   # the served file had no trailing newline
+
+    replace_all "$tpl" "{{HEADER}}" "$art"
+    replace_all "$REPLY" "{{NAME}}" "$NAME"
+    replace_all "$REPLY" "{{ART_COLOR}}" "$ART_COLOR"
+    replace_all "$REPLY" "{{TEXT_BASE}}" "$TEXT_BASE"
+    replace_all "$REPLY" "{{HIGHLIGHT}}" "$HIGHLIGHT"
+    replace_all "$REPLY" "{{COMPLEXITY}}" "$COMPLEXITY"
+    replace_all "$REPLY" "{{RESET}}" "${ESC}[0m"
+}
+
+dest="$OUT"
+if $CHECK; then
+    dest="$(mktemp -d "${TMPDIR:-/tmp}/render-newterm.XXXXXX")"
+    trap 'rm -rf "$dest"' EXIT
+fi
+mkdir -p "$dest"
+
+for conf in "$SRC"/profiles/*.conf; do
+    p="${conf##*/}"; p="${p%.conf}"
+    render_profile "$p"
+    printf '%s' "$REPLY" > "$dest/$p.zsh"
+done
+
+if $CHECK; then
+    stale=0
+    for f in "$dest"/*.zsh; do
+        name="${f##*/}"
+        if ! cmp -s "$f" "$OUT/$name"; then
+            echo "stale: terminal/newterm/$name (run tools/render-newterm)" >&2
+            stale=1
+        fi
+    done
+    for f in "$OUT"/*.zsh; do
+        [ -e "$dest/${f##*/}" ] || { echo "orphan: terminal/newterm/${f##*/} has no profile" >&2; stale=1; }
+    done
+    exit "$stale"
+fi

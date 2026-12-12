@@ -1,0 +1,2 @@
+# Files allowed to mention api.seanhelling.com (imported unchanged; fixed in the migration milestone).
+terminal/themes/seanfive.zsh-theme

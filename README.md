@@ -1,26 +1,33 @@
 # terminal
 
-My zsh setup: `.zshrc`, `.zshenv`, the themes, and the "newterm" login banner. It's installed from a git checkout and kept current with `termupdate`. **Linux only.**
-
-> **Status:** not published yet. The GitHub repo `seanhelling/terminal` doesn't exist yet, so the install command below won't work until it does. Machines set up with the old `api.seanhelling.com` installer are not migrated yet; they keep using the API until the migration step.
+My terminal environment: zsh with `.zshrc`, `.zshenv`, the themes, the "newterm" login banner and my [`scripts`](https://github.com/seanhelling/scripts). It's installed from git checkouts and kept current with `termupdate` and `shellupdate`. **Linux only** (tested on Ubuntu 26.04).
 
 ## Install
+
+On a fresh machine, as a normal user with sudo, in the stock `bash`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/seanhelling/terminal/main/install.sh | bash
 ```
 
-This:
+That one line:
 
-1. Clones the repo to `~/.local/share/terminal`. Override with `TERMINAL_HOME`.
-2. Runs `prep.sh`: installs packages with `apt-get` where it can, makes zsh the login shell, and installs oh-my-zsh. If prep can't finish (for example, no sudo), it warns and the install carries on. Skip this step with `--no-deps`.
-3. Runs `termupdate`, which installs `~/.newterm`, the theme, `~/.zshrc` and `~/.zshenv`. Each one is backed up to `~/.zsh-backup/` first. On a new machine you get the `sfx` banner and the `seanfive` theme. Re-running the installer keeps whatever you've chosen since.
+1. Clones this repo to `~/.local/share/terminal`. Override with `TERMINAL_HOME`.
+2. Runs `prep.sh`. It asks for your sudo password (once, if sudo needs one), installs packages with `apt-get`, makes zsh your login shell, and installs oh-my-zsh with its plugins. If prep can't finish, it warns and the install carries on.
+3. Runs `termupdate`, which installs `~/.newterm`, the theme, `~/.zshrc` and `~/.zshenv`, each backed up to `~/.zsh-backup/` first. On a new machine you get the `sfx` banner, the powerlevel10k theme and cyan. Re-running the installer keeps whatever you've chosen since.
+4. Installs the [`scripts`](https://github.com/seanhelling/scripts) package and the tools they use, linked into `~/.bin`.
+5. Starts zsh in your terminal, showing the banner and prompt. Every later login is zsh.
 
-It doesn't install the [`scripts`](https://github.com/seanhelling/scripts) package. That has its own installer:
+Typing `exit` in that first zsh returns you once to the bash you started from.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/seanhelling/scripts/main/install.sh | bash
-```
+| Option (after `bash -s --`) | Effect |
+|---|---|
+| `--no-scripts` | Don't install the scripts package. |
+| `--no-deps` | Skip prep (no packages, no login-shell change, no oh-my-zsh) and the scripts' tools. |
+| `--branch B` | Install this repo from branch `B` instead of `main`. |
+| `--scripts-branch B` | Install the scripts from branch `B` instead of `main`. |
+
+For example: `curl -fsSL …/install.sh | bash -s -- --no-scripts`.
 
 `~/.zshenv` puts `~/.bin` on `PATH`, and `.zshrc` uses `colorslib` from it when it's there.
 
@@ -41,7 +48,7 @@ termupdate -r otherhost    # run termupdate on another machine over ssh
 | Option | Effect |
 |---|---|
 | `-n <profile>` | Login banner. One of `sfx`, `sfxl`, `core`, `aws`, `awsl`, `hetzner`, `do`, `sean`, `mc`, `megan`, `test` or `none`, plus the aliases `staticflux`, `sfxlow`, `mimocad`, `mh` and `basic`. The old `new/<profile>` form still works. |
-| `-t <theme>` | `default` (seanfive), `low` (seanfour-low), `p10k`, or any theme in `terminal/themes`. |
+| `-t <theme>` | `p10k` (the default for new installs), `seanfive`, `low` (seanfour-low), or any theme in `terminal/themes`. The old name `default` still means seanfive. |
 | `-c <colour>` | Host colour: a 256-colour number, or `aws`, `sean`, `purple`, `hetzner`, `core` or `do`. |
 | `-z standard` or `-z debug` | The zshrc variant. |
 | `-o` | Install the p10k override. |

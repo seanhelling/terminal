@@ -92,3 +92,15 @@ assert_count() {
     n="$(grep -cF -- "$2" "$1" || true)"
     [ "$n" = "$3" ] || _fail "$1: [$2] occurs $n times, expected $3"
 }
+
+# A stand-in for the scripts repo: its install.sh only records its arguments.
+make_scripts_origin() {
+    local o="$SANDBOX/scripts-origin"
+    mkdir -p "$o"
+    # shellcheck disable=SC2016 # expanded when the stub runs
+    printf '#!/bin/sh\necho "$*" >> "%s/scripts-install.log"\n' "$SANDBOX" > "$o/install.sh"
+    git -C "$o" init -q -b main
+    git -C "$o" add -A
+    git -C "$o" commit -q -m "scripts stand-in"
+    export SCRIPTS_REPO="$o" SCRIPTS_HOME="$HOME/.local/share/scripts"
+}

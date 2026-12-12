@@ -31,3 +31,10 @@ test_generated_profiles_parse() {
         zsh -n "$REPO_ROOT/terminal/newterm/$p.zsh" || _fail "zsh -n failed for $p"
     done
 }
+
+test_out_requires_a_value() {
+    local out rc=0
+    out="$("$REPO_ROOT/tools/render-newterm" --out 2>&1)" || rc=$?
+    [ "$rc" -ne 0 ] || _fail "--out with no directory should fail"
+    case "$out" in *"--out needs"*) ;; *) _fail "unclear message: $out" ;; esac
+}

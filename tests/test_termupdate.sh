@@ -233,3 +233,51 @@ test_keeps_choices_when_env_is_empty() {
     assert_eq 'export ZSH_THEME="seanfour-low"' "$(line "$HOME/.zshrc" 2)"
     assert_eq 'export NEWTERM="aws"' "$(line "$HOME/.zshrc" 3)"
 }
+
+test_standard_clears_termdebug() {
+    setup_checkout
+    local out
+    # shellcheck disable=SC2016
+    out="$(TERMDEBUG=true zsh -c 'source "$TERMINAL_HOME/terminal/termupdate.sh" -n sfx -z standard -q; print -r -- "${TERMDEBUG-unset}"')"
+    assert_eq "unset" "$out" "TERMDEBUG after switching back to standard"
+}
+
+setup_custom_home() {
+    # $1: install directory name, created under the sandbox HOME
+    sandbox
+    make_origin
+    export TERMINAL_HOME="$HOME/$1"
+    git clone -q "$TERMINAL_REPO" "$TERMINAL_HOME"
+    mkdir -p "$HOME/.oh-my-zsh/custom/themes/powerlevel10k"
+    export TERMINAL_NO_PULL=1
+}
+
+test_header_survives_odd_install_path() {
+    # shellcheck disable=SC2016 # a literal $ in the directory name is the point
+    setup_custom_home 'odd $dir "q"'
+    tu -n sfx -q
+    local got
+    # shellcheck disable=SC2016
+    got="$(head -n 6 "$HOME/.zshrc" | zsh -c 'eval "$(cat)"; print -r -- "$TERMINAL_HOME"')"
+    assert_eq "$TERMINAL_HOME" "$got" "TERMINAL_HOME read back from the header"
+}
+
+test_custom_home_known_to_new_shells() {
+    setup_custom_home "custom place"
+    tu -n sfx -q
+    local got
+    # shellcheck disable=SC2016
+    got="$(env -i HOME="$HOME" "$(command -v zsh)" -c 'print -r -- "$TERMINAL_HOME"')"
+    assert_eq "$TERMINAL_HOME" "$got" "TERMINAL_HOME in a fresh non-interactive zsh"
+}
+
+test_backups_in_same_second_kept() {
+    setup_checkout
+    mkdir -p "$SANDBOX/fakebin"
+    printf '#!/bin/sh\necho 20261212-120000\n' > "$SANDBOX/fakebin/date"
+    chmod +x "$SANDBOX/fakebin/date"
+    PATH="$SANDBOX/fakebin:$PATH" tu -n sfx -q
+    PATH="$SANDBOX/fakebin:$PATH" tu -n aws -q
+    PATH="$SANDBOX/fakebin:$PATH" tu -n sfx -q
+    assert_eq 2 "$(find "$HOME/.zsh-backup" -name '.zshrc-*' | wc -l | tr -d ' ')" "number of .zshrc backups"
+}

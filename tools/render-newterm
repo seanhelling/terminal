@@ -27,7 +27,13 @@ CHECK=false
 while [ $# -gt 0 ]; do
     case "$1" in
         --check) CHECK=true ;;
-        --out) OUT="$2"; shift ;;
+        --out)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                echo "render-newterm: --out needs a directory" >&2
+                exit 2
+            fi
+            OUT="$2"; shift
+            ;;
         -h | --help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "render-newterm: unknown option $1" >&2; exit 2 ;;
     esac

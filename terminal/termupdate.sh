@@ -177,22 +177,28 @@
         *) print -r -- "$ERROR Unknown zshrc variant '${ZSHRCVARIANT}' (use standard or debug)." >&2; return 1 ;;
     esac
 
-    local COLOR_STRING
+    local COLOR_VALUE
     if [[ -n $NEWCOLOR ]]; then
-        COLOR_STRING="export ZSHCOLOR=\"$NEWCOLOR\""
+        COLOR_VALUE="$NEWCOLOR"
     elif [[ -n ${saved[ZSHCOLOR]} ]]; then
-        COLOR_STRING="export ZSHCOLOR=\"${saved[ZSHCOLOR]}\""
-        $VERBOSE && print -r -- "$INFO Keeping the existing colour setting (${saved[ZSHCOLOR]})."
+        COLOR_VALUE="${saved[ZSHCOLOR]}"
+        $VERBOSE && print -r -- "$INFO Keeping the existing colour setting (${COLOR_VALUE})."
     else
-        COLOR_STRING='export ZSHCOLOR="cyan"'
+        COLOR_VALUE="cyan"
     fi
 
     # 3. Back up, then install.
     local STAMP; STAMP="$(date +%Y%m%d-%H%M%S)"
     mkdir -p ~/.zsh-backup || { print -r -- "$ERROR Could not create ~/.zsh-backup; not continuing."; return 1; }
-    local f
+    local f dest n
     for f in ~/.newterm ~/.zshrc ~/.zshenv ~/.p10k.zsh ~/.oh-my-zsh/themes/"${THEMENAME}.zsh-theme"; do
-        [[ -e $f ]] && cp "$f" ~/.zsh-backup/"${f:t}-${STAMP}-backup" 2>/dev/null
+        [[ -e $f ]] || continue
+        # Never overwrite an earlier backup (two runs within the same second).
+        dest=~/.zsh-backup/"${f:t}-${STAMP}-backup"; n=1
+        while [[ -e $dest ]]; do
+            n=$((n + 1)); dest=~/.zsh-backup/"${f:t}-${STAMP}-${n}-backup"
+        done
+        cp "$f" "$dest" 2>/dev/null
     done
 
     cp "$NEWTERMFILE" ~/.newterm && chmod +x ~/.newterm || { print -r -- "$ERROR Could not install ~/.newterm."; return 1; }
@@ -231,12 +237,13 @@
     local DS_FILE_VALUE
     DS_FILE_VALUE="$(git -C "$tu_home" log -1 --format=%cd --date=format:%Y%m%d-%H%M%S -- terminal/zshrc 2>/dev/null)"
     {
-        print -r -- "$COLOR_STRING"
-        print -r -- "export ZSH_THEME=\"${ZSH_THEME_VALUE}\""
-        print -r -- "export NEWTERM=\"${NEWTERMTYPE}\""
-        print -r -- "export TERMINAL_HOME=\"${tu_home}\""
-        print -r -- "export DS_UPDATE=\"${STAMP}\""
-        print -r -- "export DS_FILE=\"${DS_FILE_VALUE}\""
+        # (qqq): double-quoted, with " \ $ ` escaped, so any value reads back as-is.
+        print -r -- "export ZSHCOLOR=${(qqq)COLOR_VALUE}"
+        print -r -- "export ZSH_THEME=${(qqq)ZSH_THEME_VALUE}"
+        print -r -- "export NEWTERM=${(qqq)NEWTERMTYPE}"
+        print -r -- "export TERMINAL_HOME=${(qqq)tu_home}"
+        print -r -- "export DS_UPDATE=${(qqq)STAMP}"
+        print -r -- "export DS_FILE=${(qqq)DS_FILE_VALUE}"
         [[ $ZSHRCVARIANT == debug ]] && print -r -- "export TERMDEBUG=true"
         cat "$tu_src/zshrc"
     } > ~/.zshrc.termupdate && mv ~/.zshrc.termupdate ~/.zshrc || { print -r -- "$ERROR Could not install ~/.zshrc."; return 1; }
@@ -244,11 +251,20 @@
 
     touch ~/.hushlogin
 
-    cp "$tu_src/zshenv" ~/.zshenv || { print -r -- "$ERROR Could not install ~/.zshenv."; return 1; }
+    # A non-default install location must be known to every zsh (termupdate from
+    # ~/.zshenv, ssh commands), not only to interactive shells reading ~/.zshrc.
+    if [[ $tu_home != $HOME/.local/share/terminal ]]; then
+        { print -r -- "export TERMINAL_HOME=${(qqq)tu_home}"; cat "$tu_src/zshenv"; } > ~/.zshenv
+    else
+        cp "$tu_src/zshenv" ~/.zshenv
+    fi || { print -r -- "$ERROR Could not install ~/.zshenv."; return 1; }
     $QUIET || print -r -- "$SUCCESS Installed .zshenv"
 
     # Force the cached banner to be rebuilt.
     rm -f ~/.newterm.txt
+
+    # Leaving debug mode: don't hand TERMDEBUG on to the new shell.
+    [[ $ZSHRCVARIANT == standard ]] && unset TERMDEBUG
 
     $QUIET || print -r -- "$SUCCESS ${GREEN}Update completed successfully.${WHITE}"
     if $INTERACTIVE; then

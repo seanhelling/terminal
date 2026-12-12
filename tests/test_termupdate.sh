@@ -317,3 +317,10 @@ test_keeps_saved_virt_what_when_sudo_unavailable() {
     assert_eq kvm "$(cat "$HOME/.cache/terminal/virt-what")"
     case "$out" in *"password is required"*) _fail "sudo error leaked into the output: $out" ;; esac
 }
+
+test_default_theme_alias_is_p10k() {
+    setup_checkout
+    tu -t default -q
+    assert_eq 'export ZSH_THEME="powerlevel10k/powerlevel10k"' "$(line "$HOME/.zshrc" 2)"
+    assert_same_bytes "$TERMINAL_HOME/terminal/themes/.p10k.zsh" "$HOME/.p10k.zsh"
+}

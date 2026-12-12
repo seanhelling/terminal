@@ -155,7 +155,7 @@
     fi
 
     case $THEMENAME in
-        '' | default) THEMENAME=seanfive ;;
+        '' | default) THEMENAME=p10k ;;
         low | lw | lightweight) THEMENAME=seanfour-low ;;
         p10k | powerlevel10k | powerlevel10k/powerlevel10k) THEMENAME=p10k ;;
     esac

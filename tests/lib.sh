@@ -31,6 +31,17 @@ sandbox() {
     export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
     export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
     export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
+    # Commands that change the real system (packages, login shell) are logged
+    # and fail. prep.sh reaches them on a Linux host; a test that wants them to
+    # succeed puts its own stub earlier on PATH.
+    mkdir -p "$SANDBOX/guard-bin"
+    local c
+    for c in sudo chsh usermod; do
+        # shellcheck disable=SC2016 # expanded when the stub runs
+        printf '#!/bin/sh\necho "%s $*" >> "%s/system-calls.log"\nexit 1\n' "$c" "$SANDBOX" > "$SANDBOX/guard-bin/$c"
+        chmod +x "$SANDBOX/guard-bin/$c"
+    done
+    export PATH="$SANDBOX/guard-bin:$PATH"
 }
 
 _sandbox_cleanup() {
@@ -91,4 +102,16 @@ assert_count() {
     local n
     n="$(grep -cF -- "$2" "$1" || true)"
     [ "$n" = "$3" ] || _fail "$1: [$2] occurs $n times, expected $3"
+}
+
+# A stand-in for the scripts repo: its install.sh only records its arguments.
+make_scripts_origin() {
+    local o="$SANDBOX/scripts-origin"
+    mkdir -p "$o"
+    # shellcheck disable=SC2016 # expanded when the stub runs
+    printf '#!/bin/sh\necho "$*" >> "%s/scripts-install.log"\n' "$SANDBOX" > "$o/install.sh"
+    git -C "$o" init -q -b main
+    git -C "$o" add -A
+    git -C "$o" commit -q -m "scripts stand-in"
+    export SCRIPTS_REPO="$o" SCRIPTS_HOME="$HOME/.local/share/scripts"
 }

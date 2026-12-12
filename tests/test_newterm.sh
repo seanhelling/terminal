@@ -38,3 +38,33 @@ test_out_requires_a_value() {
     [ "$rc" -ne 0 ] || _fail "--out with no directory should fail"
     case "$out" in *"--out needs"*) ;; *) _fail "unclear message: $out" ;; esac
 }
+
+test_banner_never_prompts_for_sudo() {
+    local hits
+    hits="$(grep -lE 'sudo virt-what' "$REPO_ROOT"/terminal/newterm/*.zsh || true)"
+    [ -z "$hits" ] || _fail "banners that can prompt for sudo: $hits"
+}
+
+test_banner_virt_what_only_with_passwordless_sudo() {
+    local f
+    for f in "$REPO_ROOT"/terminal/newterm/*.zsh; do
+        grep -q 'virt-what' "$f" || continue
+        assert_contains "$f" 'SUDO_STAT -eq 0'
+        assert_contains "$f" 'sudo -n virt-what'
+    done
+}
+
+test_banner_uses_saved_virt_what() {
+    local f
+    for f in "$REPO_ROOT"/terminal/newterm/*.zsh; do
+        grep -q 'virt-what' "$f" || continue
+        assert_contains "$f" '.cache/terminal/virt-what'
+    done
+}
+
+test_banner_says_metal_in_lowercase() {
+    local f
+    for f in "$REPO_ROOT"/terminal/newterm/src/template.zsh "$REPO_ROOT"/terminal/newterm/*.zsh; do
+        if grep -n 'Metal' "$f"; then _fail "capitalised Metal in $f"; fi
+    done
+}

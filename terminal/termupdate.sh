@@ -38,7 +38,7 @@
     # Current choices: the environment (an interactive shell has them from the
     # header), else ~/.zshrc's header (non-interactive shells, ssh), else defaults.
     local NEWTERMNAME="${NEWTERM:-${saved[NEWTERM]:-sfx}}"
-    local THEMENAME="${ZSH_THEME:-${saved[ZSH_THEME]:-seanfive}}"
+    local THEMENAME="${ZSH_THEME:-${saved[ZSH_THEME]:-p10k}}"
     local ZSHRCVARIANT="standard"
     local NEWCOLOR="" REMOTETARGET=""
     local REMOTE=false RUNASROOT=false QUIET=false VERBOSE=false OVERRIDE=false DO_P10K_UPDATE=false
@@ -155,7 +155,7 @@
     fi
 
     case $THEMENAME in
-        '' | default) THEMENAME=seanfive ;;
+        '' | default) THEMENAME=p10k ;;
         low | lw | lightweight) THEMENAME=seanfour-low ;;
         p10k | powerlevel10k | powerlevel10k/powerlevel10k) THEMENAME=p10k ;;
     esac
@@ -185,6 +185,15 @@
         $VERBOSE && print -r -- "$INFO Keeping the existing colour setting (${COLOR_VALUE})."
     else
         COLOR_VALUE="cyan"
+    fi
+
+    # Save virt-what while sudo is available, without ever prompting; the banner
+    # falls back to this when it can't run sudo itself.
+    local virt
+    if virt="$(sudo -n virt-what 2>/dev/null)"; then
+        mkdir -p ~/.cache/terminal \
+            && print -r -- "$virt" > ~/.cache/terminal/virt-what.tmp \
+            && mv ~/.cache/terminal/virt-what.tmp ~/.cache/terminal/virt-what
     fi
 
     # 3. Back up, then install.

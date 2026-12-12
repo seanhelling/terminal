@@ -281,3 +281,46 @@ test_backups_in_same_second_kept() {
     PATH="$SANDBOX/fakebin:$PATH" tu -n sfx -q
     assert_eq 2 "$(find "$HOME/.zsh-backup" -name '.zshrc-*' | wc -l | tr -d ' ')" "number of .zshrc backups"
 }
+
+test_default_theme_is_p10k() {
+    setup_checkout
+    tu -q
+    assert_eq 'export ZSH_THEME="powerlevel10k/powerlevel10k"' "$(line "$HOME/.zshrc" 2)"
+    assert_same_bytes "$TERMINAL_HOME/terminal/themes/.p10k.zsh" "$HOME/.p10k.zsh"
+}
+
+stub_sudo() {
+    # $1: what the stub does for `sudo -n virt-what`: "print <value>" or "fail"
+    mkdir -p "$SANDBOX/sudobin"
+    # shellcheck disable=SC2016 # $1/$2 belong to the stub script
+    case "$1" in
+        print) printf '#!/bin/sh\n[ "$1 $2" = "-n virt-what" ] && { echo %s; exit 0; }\nexit 1\n' "$2" > "$SANDBOX/sudobin/sudo" ;;
+        fail) printf '#!/bin/sh\necho "sudo: a password is required" >&2\nexit 1\n' > "$SANDBOX/sudobin/sudo" ;;
+    esac
+    chmod +x "$SANDBOX/sudobin/sudo"
+}
+
+test_saves_virt_what_when_sudo_available() {
+    setup_checkout
+    stub_sudo print kvm
+    PATH="$SANDBOX/sudobin:$PATH" tu -q
+    assert_eq kvm "$(cat "$HOME/.cache/terminal/virt-what")"
+}
+
+test_keeps_saved_virt_what_when_sudo_unavailable() {
+    setup_checkout
+    mkdir -p "$HOME/.cache/terminal"
+    printf 'kvm\n' > "$HOME/.cache/terminal/virt-what"
+    stub_sudo fail
+    local out
+    out="$(PATH="$SANDBOX/sudobin:$PATH" tu -q 2>&1)"
+    assert_eq kvm "$(cat "$HOME/.cache/terminal/virt-what")"
+    case "$out" in *"password is required"*) _fail "sudo error leaked into the output: $out" ;; esac
+}
+
+test_default_theme_alias_is_p10k() {
+    setup_checkout
+    tu -t default -q
+    assert_eq 'export ZSH_THEME="powerlevel10k/powerlevel10k"' "$(line "$HOME/.zshrc" 2)"
+    assert_same_bytes "$TERMINAL_HOME/terminal/themes/.p10k.zsh" "$HOME/.p10k.zsh"
+}

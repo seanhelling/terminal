@@ -54,76 +54,27 @@ debug() {if [ -z $TERMDEBUG ]; then export TERMDEBUG=true && echo "zshrc debug m
 
 # Update script
 
-function stat_mtime_dformat() {
-    date -d "$(stat -c %y $1)" "+%Y%m%d%H%M"
-}
-
-function convert_ver_date_hr() {
-    date -d \
-        "$(echo $1 | sed 's/./&-/4' | sed 's/./&-/7' | sed 's/./& /10' | sed 's/./&:/13')" \
-        "+%Y-%m-%d %H:%M"
-}
-
 export LS_COLORS="ow=0:pi=1;38;5;136;48;5;254:bd=1;38;5;136;48;5;254:su=0:st=0:rs=0;38;5;246:no=0;38;5;246:tw=0:fi=0;38;5;246:sg=0:do=1;38;5;168;48;5;254:mi=1;38;5;167;48;5;254:ln=1;38;5;72:*~=0;38;5;242:mh=0:cd=1;38;5;136;48;5;254:or=1;38;5;167;48;5;254:ca=0:ex=1;38;5;100:di=1;38;5;68:so=1;38;5;168;48;5;254:*.r=0;38;5;246:*.a=0;38;5;246:*.h=0;38;5;246:*.p=0;38;5;246:*.d=0;38;5;246:*.c=0;38;5;246:*.z=1;38;5;167:*.o=0;38;5;242:*.m=0;38;5;246:*.t=0;38;5;246:*.as=0;38;5;246:*.bc=0;38;5;242:*.cr=0;38;5;246:*.md=0;38;5;246:*.go=0;38;5;246:*.py=0;38;5;246:*.ll=0;38;5;246:*css=0;38;5;246:*.ps=0;38;5;166:*.hi=0;38;5;242:*.bz=1;38;5;167:*.kt=0;38;5;246:*.cp=0;38;5;246:*.rb=0;38;5;246:*.pm=0;38;5;246:*.rs=0;38;5;246:*.js=0;38;5;246:*.el=0;38;5;246:*.gv=0;38;5;246:*.wv=0;38;5;72:*.ko=0;38;5;246:*.7z=1;38;5;167:*.lo=0;38;5;242:*.mn=0;38;5;246:*.pl=0;38;5;246:*.la=0;38;5;242:*.pp=0;38;5;246:*.cc=0;38;5;246:*.ml=0;38;5;246:*.hh=0;38;5;246:*.ex=0;38;5;246:*.di=0;38;5;246:*.td=0;38;5;246:*.ui=0;38;5;246:*.vb=0;38;5;246:*.gz=1;38;5;167:*.fs=0;38;5;246:*.jl=0;38;5;246:*.cs=0;38;5;246:*.rm=1;38;5;168:*.sh=0;38;5;246:*.so=0;38;5;246:*.nb=0;38;5;246:*.xz=1;38;5;167:*.ts=0;38;5;246:*.hs=0;38;5;246:*.otf=0;38;5;62:*.fsx=0;38;5;246:*.dot=0;38;5;246:*.rar=1;38;5;167:*.mp3=0;38;5;72:*.fon=0;38;5;62:*.cxx=0;38;5;246:*.hpp=0;38;5;246:*.inc=0;38;5;246:*.ico=0;38;5;168:*.tcl=0;38;5;246:*.img=1;38;5;167:*.wav=0;38;5;72:*.odt=0;38;5;166:*.odp=0;38;5;166:*.bib=0;38;5;246:*.idx=0;38;5;242:*.vob=1;38;5;168:*.deb=1;38;5;167:*.bak=0;38;5;242:*.xls=0;38;5;166:*.zst=1;38;5;167:*.log=0;38;5;242:*.pod=0;38;5;246:*.rtf=0;38;5;166:*.bst=0;38;5;246:*.mir=0;38;5;246:*.ps1=0;38;5;246:*.elm=0;38;5;246:*.vim=0;38;5;246:*.svg=0;38;5;168:*.asa=0;38;5;246:*.tex=0;38;5;246:*.ltx=0;38;5;246:*.def=0;38;5;246:*.mpg=1;38;5;168:*.pro=0;38;5;246:*.yml=0;38;5;246:*.kts=0;38;5;246:*.git=0;38;5;242:*.tml=0;38;5;246:*.png=0;38;5;168:*.ogg=0;38;5;72:*.sxw=0;38;5;166:*.csv=0;38;5;246:*.ttf=0;38;5;62:*.arj=1;38;5;167:*.sql=0;38;5;246:*.gvy=0;38;5;246:*.bbl=0;38;5;242:*.xcf=0;38;5;168:*.pkg=1;38;5;167:*.cgi=0;38;5;246:*.nix=0;38;5;246:*.sbt=0;38;5;246:*.avi=1;38;5;168:*.zsh=0;38;5;246:*.rst=0;38;5;246:*.mkv=1;38;5;168:*.sty=0;38;5;242:*.wmv=1;38;5;168:*.epp=0;38;5;246:*.sxi=0;38;5;166:*.ini=0;38;5;246:*.erl=0;38;5;246:*.jpg=0;38;5;168:*.ppm=0;38;5;168:*.dll=0;38;5;246:*.ilg=0;38;5;242:*.bin=1;38;5;167:*.eps=0;38;5;168:*.tmp=0;38;5;242:*.jar=1;38;5;167:*.txt=0;38;5;246:*.bcf=0;38;5;242:*.bat=0;38;5;246:*.h++=0;38;5;246:*.wma=0;38;5;72:*.gif=0;38;5;168:*.vcd=1;38;5;167:*.m4a=0;38;5;72:*.xlr=0;38;5;166:*.htm=0;38;5;246:*.m4v=1;38;5;168:*.out=0;38;5;242:*.dmg=1;38;5;167:*.xml=0;38;5;246:*.ics=0;38;5;166:*.pgm=0;38;5;168:*hgrc=0;38;5;246:*.ppt=0;38;5;166:*.kex=0;38;5;166:*.exs=0;38;5;246:*.aux=0;38;5;242:*.mov=1;38;5;168:*.doc=0;38;5;166:*.pyd=0;38;5;242:*.iso=1;38;5;167:*.c++=0;38;5;246:*.pbm=0;38;5;168:*.bsh=0;38;5;246:*.bmp=0;38;5;168:*.tar=1;38;5;167:*.psd=0;38;5;168:*.ind=0;38;5;242:*.lua=0;38;5;246:*.rpm=1;38;5;167:*.bz2=1;38;5;167:*.fnt=0;38;5;62:*.aif=0;38;5;72:*.mp4=1;38;5;168:*.tgz=1;38;5;167:*.inl=0;38;5;246:*.bag=1;38;5;167:*.fsi=0;38;5;246:*TODO=1;38;5;246:*.pyc=0;38;5;242:*.fls=0;38;5;242:*.cpp=0;38;5;246:*.flv=1;38;5;168:*.ods=0;38;5;166:*.tsx=0;38;5;246:*.blg=0;38;5;242:*.toc=0;38;5;242:*.xmp=0;38;5;246:*.apk=1;38;5;167:*.pid=0;38;5;242:*.pyo=0;38;5;242:*.csx=0;38;5;246:*.exe=0;38;5;246:*.hxx=0;38;5;246:*.pps=0;38;5;166:*.swf=1;38;5;168:*.dox=0;38;5;246:*.com=0;38;5;246:*.tif=0;38;5;168:*.cfg=0;38;5;246:*.pdf=0;38;5;166:*.pas=0;38;5;246:*.htc=0;38;5;246:*.php=0;38;5;246:*.clj=0;38;5;246:*.awk=0;38;5;246:*.mli=0;38;5;246:*.zip=1;38;5;167:*.ipp=0;38;5;246:*.mid=0;38;5;72:*.swp=0;38;5;242:*.dpr=0;38;5;246:*.tbz=1;38;5;167:*.lisp=0;38;5;246:*.tiff=0;38;5;168:*.purs=0;38;5;246:*.xlsx=0;38;5;166:*.java=0;38;5;246:*.opus=0;38;5;72:*.hgrc=0;38;5;246:*.mpeg=1;38;5;168:*.make=0;38;5;246:*.epub=0;38;5;166:*.bash=0;38;5;246:*.webm=1;38;5;168:*.json=0;38;5;246:*.toml=0;38;5;246:*.rlib=0;38;5;242:*.psm1=0;38;5;246:*.yaml=0;38;5;246:*.diff=0;38;5;246:*.dart=0;38;5;246:*.html=0;38;5;246:*.orig=0;38;5;242:*.h264=1;38;5;168:*.tbz2=1;38;5;167:*.less=0;38;5;246:*.flac=0;38;5;72:*.jpeg=0;38;5;168:*.conf=0;38;5;246:*.psd1=0;38;5;246:*.docx=0;38;5;166:*.pptx=0;38;5;166:*.lock=0;38;5;242:*.fish=0;38;5;246:*passwd=0;38;5;246:*.patch=0;38;5;246:*.cmake=0;38;5;246:*.ipynb=0;38;5;246:*.dyn_o=0;38;5;242:*.mdown=0;38;5;246:*.cache=0;38;5;242:*.class=0;38;5;242:*.toast=1;38;5;167:*.cabal=0;38;5;246:*.shtml=0;38;5;246:*shadow=0;38;5;246:*.swift=0;38;5;246:*.scala=0;38;5;246:*README=0;38;5;246:*.xhtml=0;38;5;246:*.flake8=0;38;5;246:*.gradle=0;38;5;246:*TODO.md=1;38;5;246:*.dyn_hi=0;38;5;242:*.matlab=0;38;5;246:*LICENSE=0;38;5;246:*INSTALL=0;38;5;246:*.ignore=0;38;5;246:*COPYING=0;38;5;246:*.groovy=0;38;5;246:*.config=0;38;5;246:*setup.py=0;38;5;246:*Makefile=0;38;5;246:*.gemspec=0;38;5;246:*.desktop=0;38;5;246:*Doxyfile=0;38;5;246:*TODO.txt=1;38;5;246:*configure=0;38;5;246:*COPYRIGHT=0;38;5;246:*.kdevelop=0;38;5;246:*.DS_Store=0;38;5;242:*.markdown=0;38;5;246:*README.md=0;38;5;246:*.fdignore=0;38;5;246:*.cmake.in=0;38;5;246:*.rgignore=0;38;5;246:*.gitignore=0;38;5;246:*Dockerfile=0;38;5;246:*README.txt=0;38;5;246:*.scons_opt=0;38;5;242:*.localized=0;38;5;242:*INSTALL.md=0;38;5;246:*CODEOWNERS=0;38;5;246:*.gitconfig=0;38;5;246:*SConstruct=0;38;5;246:*SConscript=0;38;5;246:*Makefile.am=0;38;5;246:*.gitmodules=0;38;5;246:*.travis.yml=0;38;5;246:*INSTALL.txt=0;38;5;246:*Makefile.in=0;38;5;242:*MANIFEST.in=0;38;5;246:*.synctex.gz=0;38;5;242:*LICENSE-MIT=0;38;5;246:*configure.ac=0;38;5;246:*CONTRIBUTORS=0;38;5;246:*.applescript=0;38;5;246:*.fdb_latexmk=0;38;5;242:*appveyor.yml=0;38;5;246:*.clang-format=0;38;5;246:*CMakeLists.txt=0;38;5;246:*LICENSE-APACHE=0;38;5;246:*.gitattributes=0;38;5;246:*CMakeCache.txt=0;38;5;242:*CONTRIBUTORS.md=0;38;5;246:*requirements.txt=0;38;5;246:*.sconsign.dblite=0;38;5;242:*CONTRIBUTORS.txt=0;38;5;246:*package-lock.json=0;38;5;242:*.CFUserTextEncoding=0;38;5;242"
 
 if $DEBUG; then echo "$INFO define termupdate bootstrap"; fi
 function termupdate() {
-    while getopts ":V" opt; do
-        case $opt in
-            V)
-                RED="[31m"
-                GRN="[32m"
-                RST="[0m"
-                UTD=true
-                
-                ZSH_CURRENT_VER="$(curl -s https://api.seanhelling.com/sh/t/v/z)"
-                NEWTERM_CURRENT_VER="$(curl -s https://api.seanhelling.com/sh/t/v/n/${NEWTERM})"
-                THEME_CURRENT_VER="$(curl -s https://api.seanhelling.com/sh/t/v/t/${ZSH_THEME})"
-
-                ZSH_PRESENT_VER="$(stat_mtime_dformat ~/.zshrc)"
-                NEWTERM_PRESENT_VER="$(stat_mtime_dformat ~/.newterm)"
-                THEME_PRESENT_VER="$(stat_mtime_dformat ~/.oh-my-zsh/themes/${ZSH_THEME}.zsh-theme)"
-
-                if [[ $ZSH_CURRENT_VER -le $ZSH_PRESENT_VER ]]; then
-                    printf "%-20s${GRN}%s${RST}
-" ".zshrc" "$(convert_ver_date_hr ${ZSH_CURRENT_VER})"
-                else
-                    printf "%-20s${RED}%s${RST}
-" ".zshrc" "$(convert_ver_date_hr ${ZSH_CURRENT_VER})"
-                    UTD=false
-                fi
-
-                if [[ $NEWTERM_CURRENT_VER -le $NEWTERM_PRESENT_VER ]]; then
-                    printf "%-20s${GRN}%s${RST}
-" "newterm (${NEWTERM})" "$(convert_ver_date_hr ${NEWTERM_CURRENT_VER})"
-                else
-                    printf "%-20s${RED}%s${RST}
-" "newterm (${NEWTERM})" "$(convert_ver_date_hr ${NEWTERM_CURRENT_VER})"
-                    UTD=false
-                fi
-
-                if [[ $THEME_CURRENT_VER -le $THEME_PRESENT_VER ]]; then
-                    printf "%-20s${GRN}%s${RST}
-" "theme (${ZSH_THEME})" "$(convert_ver_date_hr ${THEME_CURRENT_VER})"
-                else
-                    printf "%-20s${RED}%s${RST}
-" "theme (${ZSH_THEME})" "$(convert_ver_date_hr ${THEME_CURRENT_VER})"
-                    UTD=false
-                fi
-                
-                if $UTD; then
-                    echo -e "You are up to date."
-                else
-                    echo -e "There is an update available."
-                fi
-
-                return
-                ;;
-        esac
-    done
-    curl -Lso ~/.bin/termupdate.sh https://api.seanhelling.com/shell/terminal/update
-    chmod +x ~/.bin/termupdate.sh
-    source ~/.bin/termupdate.sh
+    local home="${TERMINAL_HOME:-$HOME/.local/share/terminal}"
+    if [[ $1 == -V ]]; then
+        if ! git -C "$home" fetch -q 2>/dev/null; then
+            echo "Could not reach the terminal repo; showing the installed version only."
+        fi
+        local installed behind
+        installed="$(git -C "$home" log -1 --format='%h (%cd)' --date=format:'%Y-%m-%d %H:%M' 2>/dev/null)"
+        behind="$(git -C "$home" rev-list --count HEAD..@{u} 2>/dev/null)"
+        printf "%-20s%s\n" "installed" "${installed:-unknown}"
+        if [[ $behind == 0 ]]; then
+            echo "You are up to date."
+        elif [[ -n $behind ]]; then
+            echo "$behind commits behind. Run termupdate to update."
+        fi
+        return
+    fi
+    source "$home/terminal/termupdate.sh" "$@"
 }
 
 # Get system type

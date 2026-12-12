@@ -13,7 +13,7 @@
 #               region banner built from ZONE, ZONE_COLOR and BOTTOM
 #   ART_COLOR, TEXT_BASE, HIGHLIGHT   zsh prompt colours, e.g. '%F{004}'
 #
-# The output reproduces what api.seanhelling.com's newterm2.php served,
+# The output reproduces what the old PHP API (newterm2.php) served,
 # byte for byte, including its quirks (see tests/test_newterm.sh).
 
 export LC_ALL=C   # byte semantics for lengths and tools; the art holds UTF-8 and ESC

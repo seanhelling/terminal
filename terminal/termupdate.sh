@@ -1,10 +1,16 @@
 #!/usr/bin/env zsh
+# termupdate: install or refresh the terminal setup from the local checkout.
+#
+# Sourced by zsh (`termupdate` in ~/.zshenv / ~/.zshrc, or install.sh), so it
+# uses `return`, never `exit`. It pulls the checkout first, then installs
+# ~/.newterm, the theme, ~/.zshrc (with a per-machine header) and ~/.zshenv.
+
+TERMINAL_HOME="${TERMINAL_HOME:-$HOME/.local/share/terminal}"
+TU_SRC="$TERMINAL_HOME/terminal"
 
 WHITE="${fg[white]}"
 RED="${fg[red]}"
 YELLOW="${fg[yellow]}"
-CYAN="${fg[cyan]}"
-BLUE="${fg[blue]}"
 GREEN="${fg[green]}"
 STATICFLUX_BLUE="%F{039}"
 
@@ -13,151 +19,102 @@ WARN="[${fg[yellow]}WARN${fg[white]}]"
 INFO="[${fg[cyan]}INFO${fg[white]}]"
 SUCCESS="[${fg[green]}DONE${fg[white]}]"
 
-PARENT="$(ps h -o comm -p "$PPID")"
+PARENT="$(ps -o comm= -p "$PPID" 2>/dev/null)"
 case "$-" in
-*i*)  INTERACTIVE=true ;;
-*)  INTERACTIVE=false ;;
+    *i*) INTERACTIVE=true ;;
+    *) INTERACTIVE=false ;;
 esac
 
-if [[ $PARENT == "sshd" ]]; then
-    $(cat ~/.zshrc | grep -m1 NEWTERM | sed -e 's/"//g')
-    $(cat ~/.zshrc | grep -m1 ZSHCOLOR | sed -e 's/"//g')
-    $(cat ~/.zshrc | grep -m1 ZSH_THEME | sed -e 's/"//g')
+# Over ssh the interactive environment may not be loaded yet: take the current
+# choices from ~/.zshrc's header.
+if [[ $PARENT == *sshd* && -r ~/.zshrc ]]; then
+    eval "$(grep -m1 '^export NEWTERM=' ~/.zshrc)"
+    eval "$(grep -m1 '^export ZSHCOLOR=' ~/.zshrc)"
+    eval "$(grep -m1 '^export ZSH_THEME=' ~/.zshrc)"
 fi
 
-SERVER_URL="https://api.seanhelling.com/shell/terminal"
-SERVER_DOMAIN="$(awk -F/ '{print $3}' <<< "$SERVER_URL")"
-# default parameters
-if [[ -n $NEWTERM ]];
-    then NEWTERMURL="${SERVER_URL}/newterm/${NEWTERM}"
-    else NEWTERMURL="${SERVER_URL}/newterm/new/sfx"
-fi
-if [[ -n $ZSH_THEME ]];
-    then THEMEURL="${SERVER_URL}/theme/${ZSH_THEME}"
-    else THEMEURL="${SERVER_URL}/theme/seanfive"
-fi
-ZSHRCURL="${SERVER_URL}/zshrc"
-ZSHENVURL="${SERVER_URL}/zshenv"
-
-VERSION="1.1.2"
-OPTIND=1
+VERSION="2.0.0"
+NEWTERMNAME="${NEWTERM:-sfx}"
+THEMENAME="${ZSH_THEME:-seanfive}"
+ZSHRCVARIANT="standard"
+NEWCOLOR=""
+REMOTE=0
+RUNASROOT=0
 QUIET=false
 VERBOSE=false
 OVERRIDE=false
 DO_P10K_UPDATE=false
+
+OPTIND=1
 while getopts ":c:n:t:z:r:fvqoph" opt; do
-  case $opt in
-    c)
-      case $OPTARG in
-        aws | use1      ) NEWCOLOR="142" ;;
-        sean            ) NEWCOLOR="039" ;;
-        purple          ) NEWCOLOR="093" ;;
-        hetzner | use2  ) NEWCOLOR="198" ;;
-        core            ) NEWCOLOR="033" ;;
-        do | use4       ) NEWCOLOR="012" ;;
-        *               ) NEWCOLOR="${OPTARG}" >&2 ;;
-      esac
-      ;;
-    n)
-      NEWTERMNAME="${OPTARG}" >&2
-      NEWTERMURL="${SERVER_URL}/newterm/${OPTARG}" >&2
-      ;;
-    t)
-      THEMENAME="${OPTARG}" >&2
-      THEMEURL="${SERVER_URL}/theme/${OPTARG}" >&2
-      ;;
-    z)
-      ZSHRCURL="${SERVER_URL}/zshrc/${OPTARG}" >&2
-      ;;
-    r)
-      REMOTE=1
-      REMOTETARGET=$OPTARG
-      ;;
-    f)
-      RUNASROOT=1
-      ;;
-    o)
-      OVERRIDE=true
-      ;;
-    p)
-      DO_P10K_UPDATE=true
-      ;;
-    v)
-      QUIET=false
-      VERBOSE=true
-      ;;
-    q)
-      QUIET=true
-      VERBOSE=false
-      ;;
-    h)
-      print -P "termupdate version $VERSION by ${STATICFLUX_BLUE}Staticflux${C_RESET}"
-      echo "usage:"
-      echo "This script is not intended for initial installs. For that, use %U${SERVER_URL}/install%u"
-      echo "It will update your terminal with the existing settings, unless you specify parameters."
-      echo "  -n <newterm> \tDownload and install the specified .newterm file."
-      echo "  -t <theme> \tDownload and install the specified theme file."
-      echo "  -z <zshrc> \tDownload and install the specified .zshrc file."
-      echo "  -o \t\tInstall override for p10k."
-      echo "  -p \t\tUpdate p10k from git."
-      echo "  -v \t\tShow informational messages."
-      echo "  -V \t\tPrint information on the currently installed .zshrc version."
-      echo "  -q \t\tQuiet mode - show nothing but errors. Negates -v."
-      echo "  -f \t\tForce the script to run under suboptimal or dangerous conditions."
-      return 0
-      ;;
-    \?)
-      echo "$ERROR Invalid option: -$OPTARG" >&2
-      return 1
-      ;;
-    :)
-      echo "$ERROR Option -$OPTARG requires an argument." >&2
-      return 1
-      ;;
-  esac
+    case $opt in
+        c)
+            case $OPTARG in
+                aws | use1) NEWCOLOR="142" ;;
+                sean) NEWCOLOR="039" ;;
+                purple) NEWCOLOR="093" ;;
+                hetzner | use2) NEWCOLOR="198" ;;
+                core) NEWCOLOR="033" ;;
+                do | use4) NEWCOLOR="012" ;;
+                *) NEWCOLOR="${OPTARG}" ;;
+            esac
+            ;;
+        n) NEWTERMNAME="${OPTARG}" ;;
+        t) THEMENAME="${OPTARG}" ;;
+        z) ZSHRCVARIANT="${OPTARG}" ;;
+        r) REMOTE=1; REMOTETARGET=$OPTARG ;;
+        f) RUNASROOT=1 ;;
+        o) OVERRIDE=true ;;
+        p) DO_P10K_UPDATE=true ;;
+        v) QUIET=false; VERBOSE=true ;;
+        q) QUIET=true; VERBOSE=false ;;
+        h)
+            print -P "termupdate version $VERSION by ${STATICFLUX_BLUE}Staticflux%f"
+            echo "usage: termupdate [options]"
+            echo "Pulls the terminal repo and reinstalls your terminal files, keeping your"
+            echo "current choices unless you change them. First install: run install.sh."
+            echo "  -n <newterm> \tUse this login banner (profile)."
+            echo "  -t <theme> \tUse this zsh theme (default, low, p10k, or a theme name)."
+            echo "  -z <zshrc> \tzshrc variant: standard or debug."
+            echo "  -c <color> \tHost colour (a 256-colour number, or aws, sean, purple, hetzner, core, do)."
+            echo "  -r <host> \tRun termupdate on <host> over ssh, with the remaining options."
+            echo "  -o \t\tInstall the p10k override."
+            echo "  -p \t\tUpdate powerlevel10k from git."
+            echo "  -v \t\tShow informational messages."
+            echo "  -V \t\tShow the installed version (when called as the termupdate function)."
+            echo "  -q \t\tQuiet: show nothing but errors. Negates -v."
+            echo "  -f \t\tAllow running as root."
+            return 0
+            ;;
+        \?) echo "$ERROR Invalid option: -$OPTARG" >&2; return 1 ;;
+        :) echo "$ERROR Option -$OPTARG requires an argument." >&2; return 1 ;;
+    esac
 done
 
-NEWTERMFILENAME="$(echo ${NEWTERMURL} | sed 's/.*\///')"
-NEWTERMDOMAIN="$(echo ${NEWTERMURL} | grep -oP "^http(s)?:\/\/\K([a-zA-Z0-9.]*)(?=\/)")"
-NEWTERMTYPE="${NEWTERMNAME:-${NEWTERM}}"
-# NEWTERMTYPE=$(echo ${NEWTERMURL} | rev | cut -d'/' -f 1 | rev)
-THEMEFILENAME="$(echo ${THEMEURL} | sed 's/.*\///').zsh-theme"
-THEMEDOMAIN="$(echo ${THEMEURL} | grep -oP "^http(s)?:\/\/\K([a-zA-Z0-9.]*)(?=\/)")"
-THEMEFILENAMESIMPLE="$(echo ${THEMEFILENAME} | sed 's/\..*//')"
-ZSHRCFILENAME="$(echo ${ZSHRCURL} | sed 's/.*n=//')"
-ZSHRCDOMAIN="$(echo ${ZSHRCURL} | grep -oP "^http(s)?:\/\/\K([a-zA-Z0-9.]*)(?=\/)")"
-
-if [[ $THEMEFILENAMESIMPLE == "powerlevel10k" || $THEMEFILENAMESIMPLE == "p10k" ]]; then
-  THEMENAME="p10k"
-  THEMEFILENAMESIMPLE="powerlevel10k/powerlevel10k"
-fi
-
-if $VERBOSE; then
-  for item in NEWTERMFILENAME NEWTERMDOMAIN NEWTERMTYPE THEMEFILENAME THEMEDOMAIN THEMEFILENAMESIMPLE ZSHRCFILENAME ZSHRCDOMAIN; do
-  printf "%21s: %s\n" "${item}" "${(P)item}"
-  done
-fi
-
-ZSHRCURL="${ZSHRCURL}&newterm=${NEWTERMTYPE}"
-
 if [[ $REMOTE -eq 1 ]]; then
-    newvars=$(echo $* | sed -e "s/-r ${REMOTETARGET}//" | sed -e 's/  / /')
-    # echo $newvars
-    if [[ !$QUIET ]]; then
-        print -P "$INFO Starting remote update on ${REMOTETARGET}."
-    fi
-    ssh -o ConnectTimeout=2 ${REMOTETARGET} 'exec <(curl -s ${SERVER_URL}/update)' $newvars
+    local -a newargs
+    newargs=()
+    local skip=false a
+    for a in "$@"; do
+        if $skip; then skip=false; continue; fi
+        if [[ $a == -r ]]; then skip=true; continue; fi
+        [[ $a == -r* ]] && continue
+        newargs+=("$a")
+    done
+    $QUIET || print -P "$INFO Starting remote update on ${REMOTETARGET}."
+    ssh -o ConnectTimeout=2 "${REMOTETARGET}" \
+        'tu="${TERMINAL_HOME:-$HOME/.local/share/terminal}/terminal/termupdate.sh"; if [ -r "$tu" ]; then exec zsh -c "source \"$tu\" \"\$@\"" termupdate "$@"; else echo "terminal setup is not installed on $(hostname); run install.sh there first" >&2; exit 1; fi' \
+        termupdate "${(@q)newargs}"
     if [[ $? -eq 0 ]]; then
-        print -P "$DONE Successfully completed update on ${REMOTETARGET}."
+        print -P "$SUCCESS Completed update on ${REMOTETARGET}."
+        return 0
     else
-        print -P "$FAIL Update on ${REMOTETARGET} failed."
+        print -P "$ERROR Update on ${REMOTETARGET} failed."
+        return 1
     fi
-    return
 fi
 
-# don't run under sudo
-# check for: EID root, no override flag (-f), no sudo user
-# the last check confirms we're not actually logged in as root
+# Don't run under sudo unless forced.
 if [[ $UID -eq 0 && $RUNASROOT -ne 1 && -n $SUDO_USER ]]; then
     echo "$ERROR This script should not be run as root! Use the -f flag to force the script to run."
     return 1
@@ -166,143 +123,124 @@ elif [[ $UID -eq 0 && $RUNASROOT -eq 1 ]]; then
     echo "$WARN Shell may not function as intended for unprivileged users."
 fi
 
-if [[ -d ~/.zsh-backup ]]; then
-    $VERBOSE && echo "$INFO Found directory $(readlink -f ~/.zsh-backup)"
-else
-    echo "$WARN Directory $(readlink -f ~/.zsh-backup) does not exist."
-    mkdir -p ~/.zsh-backup 2>/dev/null
+if [[ ! -d $TERMINAL_HOME/.git ]]; then
+    echo "$ERROR The terminal setup is not installed at $TERMINAL_HOME; run install.sh first."
+    return 1
+fi
+
+# 1. Pull first; nothing is touched if this fails.
+if [[ ${TERMINAL_NO_PULL:-} != 1 ]]; then
+    tu_err="$(git -C "$TERMINAL_HOME" pull --ff-only -q 2>&1)"
     if [[ $? -ne 0 ]]; then
-        echo "$ERROR Could not create directory $(readlink -f ~/.zsh-backup). Unable to create backups. returning..."
+        echo "$ERROR update failed: ${tu_err%%$'\n'*}" >&2
         return 1
     fi
 fi
-$VERBOSE && echo "$INFO Backing up .newterm to $(readlink -f ~/.zsh-backup/)/"
-cp ~/.newterm ~/.zsh-backup/.newterm-`date +"%Y%m%d-%H%M%S"`-backup &>/dev/null
-if [[ $? -ne 0 ]]; then
-    echo "$WARN$YELLOW Backup failed:$WHITE .newterm"
-fi
-$VERBOSE && echo "$INFO Installing $NEWTERMFILENAME from $SERVER_DOMAIN"
-curl -Lsfo ~/.newterm $NEWTERMURL
-if [[ $? -eq 0 && -s ~/.newterm ]]; then
-    [[ !$QUIET ]] && echo "$SUCCESS Installed .newterm $NEWTERMTYPE from $NEWTERMDOMAIN"
-    chmod +x ~/.newterm
-else
-    echo "$ERROR Failed to get $NEWTERMFILENAME from $NEWTERMURL!"
+
+# 2. Resolve every choice before changing any file.
+NEWTERMTYPE="${NEWTERMNAME#new/}"
+NEWTERMFILE="$TU_SRC/newterm/${NEWTERMTYPE}.zsh"
+if [[ ! -f $NEWTERMFILE ]]; then
+    echo "$ERROR Unknown newterm profile '${NEWTERMTYPE}'. Available: ${(j:, :)${(@)${(f)$(ls "$TU_SRC/newterm" | grep '\.zsh$')}%.zsh}}" >&2
     return 1
 fi
 
-if [[ -e ~/.oh-my-zsh/themes/$THEMEFILENAME ]]; then
-  $VERBOSE && echo "$INFO Backing up $THEMEFILENAME to $(readlink -f ~/.zsh-backup/)/"
-  cp ~/.oh-my-zsh/themes/$THEMEFILENAME ~/.zsh-backup/$THEMEFILENAME-`date +"%Y%m%d-%H%M%S"`-backup &>/dev/null
-  if [[ $? -ne 0 ]]; then
-      echo "$WARN$YELLOW Backup failed:$WHITE $THEMEFILENAME"
-  fi
-fi
-
-if [[ ! -d ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k ]]; then
-  $VERBOSE && echo "$INFO Installing p10k"
-  git clone --depth=1 https://github.com/romkatv/powerlevel10k.git ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k
-  if [[ $? -eq 0 ]]; then
-    echo "$SUCCESS Installed powerlevel10k"
-  else
-    echo "$WARN Problems encountered during installation of p10k"
-  fi
-  
-elif [[ -d ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k ]] && $DO_P10K_UPDATE; then
-  local gitstatus="$(git -C ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k pull)"
-  $VERBOSE && echo "$INFO Updating p10k"
-  if [[ $gitstatus != 'Already up to date.' && $? -eq 0 ]]; then
-    echo "$SUCCESS Updated powerlevel10k"
-  elif [[ $gitstatus == 'Already up to date.' ]]; then
-    $VERBOSE && echo "$INFO p10k was already up to date"
-  else
-    echo "$WARN Problems encountered updating p10k"
-  fi
-fi
-
-
-if [[ $THEMENAME == 'p10k' || $THEMENAME == 'powerlevel10k' ]]; then
-  $VERBOSE && echo "$INFO Installing powerlevel10k from $SERVER_DOMAIN"
-  curl -Lsfo ~/.p10k.zsh $THEMEURL
-  THEMEFILENAMESIMPLE="powerlevel10k/powerlevel10k"
+case $THEMENAME in
+    '' | default) THEMENAME=seanfive ;;
+    low | lw | lightweight) THEMENAME=seanfour-low ;;
+    p10k | powerlevel10k | powerlevel10k/powerlevel10k) THEMENAME=p10k ;;
+esac
+if [[ $THEMENAME == p10k ]]; then
+    THEMEFILE="$TU_SRC/themes/.p10k.zsh"
+    ZSH_THEME_VALUE="powerlevel10k/powerlevel10k"
 else
-  $VERBOSE && echo "$INFO Installing $THEMEFILENAME from $SERVER_DOMAIN"
-  mkdir --parents ~/.oh-my-zsh/themes/ &> /dev/null
-  curl -Lsfo ~/.oh-my-zsh/themes/$THEMEFILENAME $THEMEURL
-  if [[ $? -eq 0 && -s ~/.oh-my-zsh/themes/$THEMEFILENAME ]]; then
-    [[ !$QUIET ]] && echo "$SUCCESS Installed theme $THEMEFILENAMESIMPLE from $THEMEDOMAIN"
-    chmod +x ~/.oh-my-zsh/themes/$THEMEFILENAME
-  else
-      echo "$ERROR Failed to get $THEMEFILENAME from $THEMEURL!"
-      return 1
-  fi
+    THEMEFILE="$TU_SRC/themes/${THEMENAME}.zsh-theme"
+    ZSH_THEME_VALUE="$THEMENAME"
+fi
+if [[ ! -f $THEMEFILE ]]; then
+    echo "$ERROR Unknown theme '${THEMENAME}'." >&2
+    return 1
 fi
 
-if $OVERRIDE || [[ -f ~/.p10k-override ]]; then
-  curl -Lsfo ~/.p10k-override https://api.seanhelling.com/shell/terminal/themes/override
-fi
+case $ZSHRCVARIANT in
+    standard | debug) ;;
+    *) echo "$ERROR Unknown zshrc variant '${ZSHRCVARIANT}' (use standard or debug)." >&2; return 1 ;;
+esac
 
 if [[ -n $NEWCOLOR ]]; then
     COLOR_STRING="export ZSHCOLOR=\"$NEWCOLOR\""
-elif [[ -f ~/.zshrc ]]; then
-    $VERBOSE && echo "$INFO Existing .zshrc found. Attempting to preserve color settings."
-    COLOR_STRING=$(cat ~/.zshrc | grep "export ZSHCOLOR=")
-    if [[ $? -ne 0 ]]; then
-        echo "$WARN Failed to obtain color settings; defaulting to cyan."
-        COLOR_STRING="export ZSHCOLOR=\"cyan\""
+elif [[ -f ~/.zshrc ]] && COLOR_STRING="$(grep -m1 '^export ZSHCOLOR=' ~/.zshrc)"; then
+    $VERBOSE && echo "$INFO Keeping the existing colour setting (${COLOR_STRING#export ZSHCOLOR=})."
+else
+    COLOR_STRING='export ZSHCOLOR="cyan"'
+fi
+
+# 3. Back up, then install.
+STAMP="$(date +%Y%m%d-%H%M%S)"
+mkdir -p ~/.zsh-backup || { echo "$ERROR Could not create ~/.zsh-backup; not continuing."; return 1; }
+backup() { [[ -e $1 ]] && cp "$1" ~/.zsh-backup/"${1:t}-${STAMP}-backup" 2>/dev/null; }
+
+backup ~/.newterm
+cp "$NEWTERMFILE" ~/.newterm && chmod +x ~/.newterm || { echo "$ERROR Could not install ~/.newterm."; return 1; }
+$QUIET || echo "$SUCCESS Installed newterm '${NEWTERMTYPE}'"
+
+P10K_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
+if [[ ! -d $P10K_DIR ]]; then
+    $VERBOSE && echo "$INFO Installing powerlevel10k"
+    if git clone -q --depth=1 https://github.com/romkatv/powerlevel10k.git "$P10K_DIR"; then
+        $QUIET || echo "$SUCCESS Installed powerlevel10k"
     else
-        $VERBOSE && echo "$INFO Existing color settings have been preserved. ($(echo $COLOR_STRING | sed 's/export ZSHCOLOR=//' | sed 's/"//' | sed 's/"//' ))"
+        echo "$WARN Problems encountered installing powerlevel10k"
     fi
-else
-    $VERBOSE && echo "$INFO No .zshrc was found, terminal color settings will be defaulted to cyan."
-    COLOR_STRING="export ZSHCOLOR=\"cyan\""
-fi
-$VERBOSE && echo "$INFO Backing up .zshrc to $(readlink -f ~/.zsh-backup/)/"
-cp ~/.zshrc ~/.zsh-backup/.zshrc-`date +"%Y%m%d-%H%M%S"`-backup &>/dev/null
-
-if [[ $? -ne 0 ]]; then
-    echo "$WARN$YELLOW Backup failed:$WHITE .zshrc"
-fi
-$VERBOSE && echo "$INFO Installing .zshrc type '$ZSHRCFILENAME' from $ZSHRCURL"
-curl -Lsfo ~/.zshrc $ZSHRCURL
-if [[ $? -eq 0 && -s ~/.zshrc ]]; then
-    [[ !$QUIET ]] && echo "$SUCCESS Installed .zshrc from $ZSHRCDOMAIN"
-    chmod +x ~/.zshrc
-else
-    echo "$ERROR Failed to get .zshrc type '$ZSHRCFILENAME' from $ZSHRCURL!"
-    return 1
-fi
-# grab the new .zshrc lines, get the incomplete .zshrc, and concatenate them
-echo -e $(echo ${COLOR_STRING})"\n"$(echo "export ZSH_THEME=\"${THEMEFILENAMESIMPLE}\"")"\n"$(echo "export NEWTERM=\"${NEWTERMTYPE}\"")"\n" | cat - ~/.zshrc > ~/.zsh-backup/temp && mv ~/.zsh-backup/temp ~/.zshrc &> /dev/null
-
-if [[ -n ~/.hushlogin ]]; then touch ~/.hushlogin; fi
-
-$VERBOSE && echo "$INFO Installing .zshenv from $ZSHENVURL"
-curl -Lsfo ~/.zshenv $ZSHENVURL
-if [[ $? -eq 0 && -s ~/.zshenv ]]; then
-    [[ !$QUIET ]] && echo "$SUCCESS installed .zshenv from $ZSHRCDOMAIN"
-    chmod +x ~/.zshenv
-else
-    echo "$ERROR Failed to get .zshenv from $ZSHRCURL!"
-    return 1
-fi
-
-if [[ -f ~/.newterm.txt ]]; then
-  # Forces a rebuild of cached .newterm on update
-  rm ~/.newterm.txt
-fi
-
-if [[ $THEMEFILENAMESIMPLE == "powerlevel10k/powerlevel10k" && -r ~/.zshrc && -r ~/.newterm && -r ~/.p10k.zsh && $? -eq 0 ]]; then
-    [[ !$QUIET ]] && echo "$SUCCESS ${GREEN}Update completed successfully.${WHITE}"
-    if $INTERACTIVE; then
-      exec zsh
+elif $DO_P10K_UPDATE; then
+    if git -C "$P10K_DIR" pull -q; then
+        $QUIET || echo "$SUCCESS Updated powerlevel10k"
+    else
+        echo "$WARN Problems encountered updating powerlevel10k"
     fi
-elif [[ -r ~/.zshrc && -r ~/.newterm && -r ~/.oh-my-zsh/themes/$THEMEFILENAME && $? -eq 0 ]]; then
-    [[ !$QUIET ]] && echo "$SUCCESS ${GREEN}Update completed successfully.${WHITE}"
-    if $INTERACTIVE; then
-      exec zsh
-    fi
-else
-    echo "$ERROR ${RED}Update did not complete successfully. Please check the results manually.${WHITE}"
-    return 1
 fi
+
+if [[ $THEMENAME == p10k ]]; then
+    backup ~/.p10k.zsh
+    cp "$THEMEFILE" ~/.p10k.zsh || { echo "$ERROR Could not install ~/.p10k.zsh."; return 1; }
+else
+    mkdir -p ~/.oh-my-zsh/themes
+    backup ~/.oh-my-zsh/themes/"${THEMENAME}.zsh-theme"
+    cp "$THEMEFILE" ~/.oh-my-zsh/themes/"${THEMENAME}.zsh-theme" \
+        && chmod +x ~/.oh-my-zsh/themes/"${THEMENAME}.zsh-theme" \
+        || { echo "$ERROR Could not install the ${THEMENAME} theme."; return 1; }
+fi
+$QUIET || echo "$SUCCESS Installed theme '${ZSH_THEME_VALUE}'"
+
+if $OVERRIDE || [[ -f ~/.p10k-override ]]; then
+    cp "$TU_SRC/themes/p10k-override" ~/.p10k-override
+fi
+
+DS_FILE_VALUE="$(git -C "$TERMINAL_HOME" log -1 --format=%cd --date=format:%Y%m%d-%H%M%S -- terminal/zshrc 2>/dev/null)"
+backup ~/.zshrc
+{
+    print -r -- "$COLOR_STRING"
+    print -r -- "export ZSH_THEME=\"${ZSH_THEME_VALUE}\""
+    print -r -- "export NEWTERM=\"${NEWTERMTYPE}\""
+    print -r -- "export TERMINAL_HOME=\"${TERMINAL_HOME}\""
+    print -r -- "export DS_UPDATE=\"${STAMP}\""
+    print -r -- "export DS_FILE=\"${DS_FILE_VALUE}\""
+    [[ $ZSHRCVARIANT == debug ]] && print -r -- "export TERMDEBUG=true"
+    cat "$TU_SRC/zshrc"
+} > ~/.zshrc.termupdate && mv ~/.zshrc.termupdate ~/.zshrc || { echo "$ERROR Could not install ~/.zshrc."; return 1; }
+$QUIET || echo "$SUCCESS Installed .zshrc (${ZSHRCVARIANT})"
+
+touch ~/.hushlogin
+
+backup ~/.zshenv
+cp "$TU_SRC/zshenv" ~/.zshenv || { echo "$ERROR Could not install ~/.zshenv."; return 1; }
+$QUIET || echo "$SUCCESS Installed .zshenv"
+
+# Force the cached banner to be rebuilt.
+rm -f ~/.newterm.txt
+
+$QUIET || echo "$SUCCESS ${GREEN}Update completed successfully.${WHITE}"
+if $INTERACTIVE; then
+    exec zsh
+fi
+return 0

@@ -17,7 +17,13 @@ if [[ $(groups $USER | grep -c sudo) -ne 0 ]]; then
     if $DEBUG; then echo "SUDO TRUE"; fi;
     if [[ $(dpkg --list | grep -c zsh) -eq 0 || $(dpkg --list | grep -c ncdu) -eq 0 || $(dpkg --list | grep -c pigz) -eq 0 || $(dpkg --list | grep -c git) -eq 0 ]]; then
         if $DEBUG; then echo "INSTALL PACKAGES"; fi;
+        # A fresh machine has no package lists yet: refresh them first.
+        sudo apt-get update -q
         sudo apt-get --ignore-missing -y install $PACKAGES
+    fi
+    # Never point the login shell at nothing.
+    if ! command -v zsh >/dev/null 2>&1; then
+        echo "FATAL: zsh is not installed (see the package errors above); login shell unchanged."; return 1;
     fi
     if [[ $CURRENT_TERM -eq 1 ]]; then
         if $DEBUG; then echo "ALREADY ZSH, NOT CHANGING"; fi;
@@ -31,6 +37,9 @@ else
     if $DEBUG; then echo "SUDO FALSE"; fi;
     if [[ $(dpkg --list | grep -c zsh) -eq 0 || $(dpkg --list | grep -c ncdu) -eq 0 || $(dpkg --list | grep -c pigz) -eq 0 || $(dpkg --list | grep -c git) -eq 0 ]]; then
         echo "FATAL: Missing required packages and cannot continue."; return 1;
+    fi
+    if ! command -v zsh >/dev/null 2>&1; then
+        echo "FATAL: zsh is not installed; login shell unchanged."; return 1;
     fi
     if [[ $CURRENT_TERM -eq 1 ]]; then
         if $DEBUG; then echo "ALREADY ZSH, NOT CHANGING"; fi;

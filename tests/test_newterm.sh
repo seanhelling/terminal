@@ -68,3 +68,34 @@ test_banner_says_metal_in_lowercase() {
         if grep -n 'Metal' "$f"; then _fail "capitalised Metal in $f"; fi
     done
 }
+
+# run_banner <profile> <columns>: run it as the zshrc does (as a program), with
+# tput reporting that width. Output goes to $SANDBOX/banner.out.
+run_banner() {
+    mkdir -p "$SANDBOX/tputbin"
+    printf '#!/bin/sh\necho %s\n' "$2" > "$SANDBOX/tputbin/tput"
+    chmod +x "$SANDBOX/tputbin/tput"
+    PATH="$SANDBOX/tputbin:$PATH" zsh -f "$REPO_ROOT/terminal/newterm/$1.zsh" > "$SANDBOX/banner.out" 2>&1
+}
+
+test_narrow_terminal_shows_nothing() {
+    sandbox
+    echo "build box" > "$HOME/.purpose"
+    echo "cached banner" > "$HOME/.newterm.txt"
+    run_banner sean 64 || _fail "exit status $? on a narrow terminal"
+    assert_eq "" "$(cat "$SANDBOX/banner.out")" "output at 64 columns"
+}
+
+test_narrow_terminal_leaves_no_cached_banner() {
+    sandbox
+    run_banner sean 64
+    [ ! -e "$HOME/.newterm.txt" ] || _fail "cached a banner at 64 columns"
+}
+
+test_banner_shown_from_65_columns() {
+    sandbox
+    echo "build box" > "$HOME/.purpose"
+    run_banner sean 65
+    [ -s "$HOME/.newterm.txt" ] || _fail "no banner was rendered at 65 columns"
+    assert_contains "$SANDBOX/banner.out" "build box"
+}

@@ -153,7 +153,8 @@ newtermize() {
     print -Pn "[0m"
 }
 
-if [[ -f ~/.newterm.txt ]]; then
+if [[ $(tput cols) -lt 65 ]]; then exit 0;
+elif [[ -f ~/.newterm.txt ]]; then
     mod="$(date -r ~/.newterm.txt "+%s")"
     if [[ $(echo "$(date "+%s") - $mod" | bc) -lt 86400 || 1 -eq 0 ]]; then
         cat ~/.newterm.txt

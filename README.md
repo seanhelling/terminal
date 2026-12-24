@@ -47,7 +47,7 @@ termupdate -r otherhost    # run termupdate on another machine over ssh
 
 | Option | Effect |
 |---|---|
-| `-n <profile>` | Login banner. One of `sfx`, `sfxl`, `core`, `aws`, `awsl`, `hetzner`, `do`, `sean`, `mc`, `megan`, `test` or `none`, plus the aliases `staticflux`, `sfxlow`, `mimocad`, `mh` and `basic`. The old `new/<profile>` form still works. |
+| `-n <profile>` | Login banner. One of `sfx`, `sfxl`, `core`, `aws`, `awsl`, `hetzner`, `do`, `sean`, `mc`, `megan`, `test` or `none`, plus the aliases `staticflux`, `sfxlow`, `mimocad`, `mh` and `basic`. The old `new/<profile>` form still works. Terminals narrower than 65 columns show no banner. |
 | `-t <theme>` | `p10k` (the default; `default` is the same), `seanfive`, `low` (seanfour-low), or any theme in `terminal/themes`. |
 | `-c <colour>` | Host colour: a 256-colour number, or `aws`, `sean`, `purple`, `hetzner`, `core` or `do`. |
 | `-z standard` or `-z debug` | The zshrc variant. |
